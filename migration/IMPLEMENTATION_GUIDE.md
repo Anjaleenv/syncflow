@@ -25,6 +25,12 @@ The homepage `/` introduces SyncFlow and provides links to the whiteboard at `/b
 
 The whiteboard and meetings hub include a route back to the homepage. Existing links such as `/?room=MEETING_ID` redirect to `/board?room=MEETING_ID`. The page supports light and dark themes, keyboard navigation, and mobile layouts. Its workspace illustration is an example of the app's tools. The landing design uses an edge-to-edge layout with blue accents, soft shadows, circular feature shortcuts, and an expandable FAQ. The circular shortcuts open existing board, meeting, and scheduling destinations. The hero fades gently into view, and circular shortcuts float at staggered speeds. Floating pauses on hover or keyboard focus. The example board also draws a connector, moves an illustrative collaborator cursor, and introduces its notes in sequence. Buttons lift slightly on hover and press down on click. These animations respect the system’s reduced-motion preference. Dark mode uses the whiteboard’s `#121214` background, neutral charcoal surfaces, and emerald accents.
 
+## Social sharing preview
+
+The app includes a 1200 × 630 PNG sharing card at `/opengraph-image`. Its design uses SyncFlow's near-black background, emerald accent, and a whiteboard illustration. `client/src/app/opengraph-image.tsx` generates it at build time using Next.js ImageResponse. The root layout supplies Open Graph and Twitter large-image metadata for shared links.
+
+`NEXT_PUBLIC_SITE_URL` selects the public origin for absolute preview-image URLs and defaults to `https://syncflow-red.vercel.app`. Update it when moving to a custom domain. Social platforms can cache existing previews, so changes may require re-scraping the URL through the platform's sharing debugger after deployment.
+
 ## Meeting behavior
 
 The lobby requests a camera and microphone preview. If the camera is unavailable, it tries microphone-only access. If both are unavailable, you can still join, receive other participants' media, and use chat. The camera and microphone buttons can request access again.
