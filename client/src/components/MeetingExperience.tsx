@@ -192,7 +192,7 @@ export default function MeetingExperience({
           {!compact && (
             <Link
               className={buttonClass}
-              href={`/?room=${encodeURIComponent(roomId)}`}
+              href={`/board?room=${encodeURIComponent(roomId)}`}
               target="_blank"
               rel="noopener noreferrer"
             >

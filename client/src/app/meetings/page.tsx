@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SERVER_URL } from "@/lib/config";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -52,6 +53,12 @@ export default function MeetingsPage() {
       throw new Error("Could not update meetings. Please try again.");
     return response;
   }
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("schedule") !== "1") return;
+    const timer = setTimeout(() => setShowScheduleModal(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Import legacy browser meetings once. Failed imports remain available for retry.
   useEffect(() => {
@@ -249,9 +256,10 @@ export default function MeetingsPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <Link href="/" className="text-sm text-neutral-500 hover:text-emerald-600">Home</Link>
             <ThemeToggle />
             <button
-              onClick={() => router.push("/")}
+              onClick={() => router.push("/board")}
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white transition w-fit shadow-xs"
             >
               <Layout className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />

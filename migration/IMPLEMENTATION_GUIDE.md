@@ -6,17 +6,24 @@ Updated December 1, 2026.
 
 | Feature | How to use it | What changed |
 | --- | --- | --- |
+| Landing page | Open `/` | Choose a whiteboard, start or join a meeting, or open the scheduler |
 | Pre-join lobby | Open a meeting link, enter your name, check the preview, and choose your mic/camera settings before joining | Media preview and permission handling happen before you enter the call |
 | Group video calls | Share the room invite with several people | Each participant maintains a separate WebRTC connection to every other participant |
 | Meeting chat | Open Chat in the call controls | Messages include the sender and time, with an unread badge while chat is closed |
 | Participant count | Look beside the invite button | The server sends the current roster after joins, departures, status changes, and disconnections |
 | Screen sharing | Choose Share screen, then select a browser-provided source | Your screen replaces your video track for every connected peer. Stop sharing restores your camera |
-| Separate boards | Open Whiteboard from a meeting | The board opens at `/?room=MEETING_ID`, so the meeting and board use matching IDs |
+| Separate boards | Open Whiteboard from a meeting | The board opens at `/board?room=MEETING_ID`, so the meeting and board use matching IDs |
 | Floating meetings | Choose Join board meeting on a canvas | The floating widget uses the same lobby, group calling, and chat implementation as the full meeting page |
 | Saved meetings | Schedule a meeting in `/meetings` | Meetings are saved through the backend and available to other browsers using that backend |
 | Saved boards | Draw on a board, then reopen its URL | Board elements and connectors are saved to the database |
 | JSON export | Choose JSON on the board toolbar | Downloads the room ID, export timestamp, elements, and connectors |
 | PNG export and cursors | Use the existing PNG toolbar control or move your pointer | These existing features were retained |
+
+## Landing page navigation
+
+The homepage `/` introduces SyncFlow and provides links to the whiteboard at `/board`, the meetings hub at `/meetings`, and the scheduler at `/meetings?schedule=1`. Start a meeting creates a new room and opens its lobby. The invite form accepts a meeting URL or a room ID and opens that room's lobby.
+
+The whiteboard and meetings hub include a route back to the homepage. Existing links such as `/?room=MEETING_ID` redirect to `/board?room=MEETING_ID`. The page supports light and dark themes, keyboard navigation, and mobile layouts. Its workspace illustration is an example of the app's tools.
 
 ## Meeting behavior
 
@@ -30,7 +37,7 @@ Leaving a call closes peer connections, stops your camera, microphone, and scree
 
 The server separates board Socket.IO rooms from meeting Socket.IO rooms. Leaving a meeting leaves its meeting room while the canvas connection continues independently.
 
-The full meeting page opens its whiteboard in another tab so the call continues. The standalone board `/` uses the existing `main-room` board and meeting. Room IDs accept letters, digits, underscores, and hyphens, up to 100 characters.
+The full meeting page opens its whiteboard in another tab so the call continues. The standalone board `/board` uses the existing `main-room` board and meeting. Room IDs accept letters, digits, underscores, and hyphens, up to 100 characters.
 
 ## Where the code lives
 
@@ -40,7 +47,9 @@ The full meeting page opens its whiteboard in another tab so the call continues.
 | `client/src/components/MeetingExperience.tsx` | Shared lobby, video grid, chat panel, unread count, and meeting controls |
 | `client/src/components/MeetFloatingBar.tsx` | Opens the shared meeting interface over the canvas |
 | `client/src/app/room/[id]/page.tsx` | Passes the route's meeting ID into the shared interface |
-| `client/src/app/page.tsx` | Room-specific canvas and PNG/JSON downloads |
+| `client/src/app/page.tsx` | Landing page entry and compatibility redirects for older board links |
+| `client/src/components/LandingPage.tsx` | Landing page navigation, workspace preview, and invite form |
+| `client/src/app/board/page.tsx` | Room-specific canvas and PNG/JSON downloads |
 | `client/src/app/meetings/page.tsx` | Scheduler, legacy meeting migration, shared meeting list, status badges, and calendar links |
 | `client/src/hooks/useSocket.ts` | Board connection, reconnect, and initial room snapshot |
 | `client/src/lib/config.ts` | Backend URL and optional TURN relay configuration |
@@ -157,7 +166,7 @@ Existing element, connector, cursor, rename, and reaction events remain in use. 
 
 ### Frontend checks
 
-The frontend TypeScript check and ESLint pass. The production Webpack build passes for `/`, `/meetings`, and `/room/[id]`. Webpack is now explicit in the build script because Turbopack's worker could not bind its port in the local execution environment.
+The frontend TypeScript check and ESLint pass. The production Webpack build passes for `/`, `/board`, `/meetings`, and `/room/[id]`. Webpack is now explicit in the build script because Turbopack's worker could not bind its port in the local execution environment.
 
 ### Backend checks
 
@@ -180,6 +189,8 @@ The collaboration suite uses an isolated temporary SQLite file by default. To ru
 ### Browser checks
 
 Three headless Chrome pages with simulated camera and microphone devices received video from all peers. Browser tests checked automatic reconnection and restored peer video, chat delivery, unread counts, microphone/camera controls, screen-share start and stop, participant removal after tab closure and leaving, JSON export, board reload, and joining the full meeting from its floating board widget. They also checked legacy browser meeting migration, scheduling, calendar links, reload persistence, the mobile meetings layout, joining without media permissions, and enabling the camera afterwards. These checks produced no browser JavaScript errors.
+
+The landing page also passed desktop/mobile and light/dark browser checks, whiteboard and scheduler navigation, invite validation, instant meeting creation, and compatibility redirects for old room links.
 
 ### Production checks
 
