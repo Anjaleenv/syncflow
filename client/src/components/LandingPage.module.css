@@ -579,14 +579,18 @@
 }
 :global(.dark) .visualGlow {
   background: linear-gradient(140deg, #3b3b3e, #242426);
-  box-shadow: 8px 12px 20px #00000040, inset 0 0 10px #ffffff08;
+  box-shadow:
+    8px 12px 20px #00000040,
+    inset 0 0 10px #ffffff08;
 }
 :global(.dark) .primaryButton,
 :global(.dark) .joinInputRow button {
   background: #34d399;
   color: #092219;
   border-color: #34d399;
-  box-shadow: 0 6px 16px #00000025, inset 0 1px 0 #ffffff25;
+  box-shadow:
+    0 6px 16px #00000025,
+    inset 0 1px 0 #ffffff25;
 }
 :global(.dark) .primaryButton:hover,
 :global(.dark) .joinInputRow button:hover {
@@ -596,7 +600,9 @@
   color: #ededed;
   background: linear-gradient(145deg, #29292b, #1a1a1c);
   border-color: #38383a;
-  box-shadow: 5px 6px 14px #00000030, inset 1px 2px 3px #ffffff08;
+  box-shadow:
+    5px 6px 14px #00000030,
+    inset 1px 2px 3px #ffffff08;
 }
 :global(.dark) .secondaryButton:hover {
   background: #303032;
@@ -1166,6 +1172,48 @@
     width: 20px;
   }
 }
+.previewConnector {
+  position: absolute;
+  top: 170px;
+  left: 40%;
+  width: 33%;
+  height: 42px;
+  border-top: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+@keyframes connectorDraw {
+  0%,
+  8% {
+    clip-path: inset(0 100% 0 0);
+  }
+  35%,
+  85% {
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes collaboratorMove {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: clamp(-110px, -10vw, -40px) -56px;
+  }
+  55% {
+    translate: -20px -95px;
+  }
+  78% {
+    translate: 0 -40px;
+  }
+}
+
 @keyframes landingReveal {
   from {
     opacity: 0;
@@ -1178,7 +1226,8 @@
 }
 
 @keyframes shortcutFloat {
-  0%, 100% {
+  0%,
+  100% {
     translate: 0 0;
   }
   50% {
@@ -1193,24 +1242,64 @@
   .heroVisual {
     animation: landingReveal 850ms 150ms ease-out both;
   }
+  .noteYellow {
+    animation: landingReveal 650ms 400ms ease-out both;
+  }
+  .noteMint {
+    animation: landingReveal 650ms 650ms ease-out both;
+  }
+  .ideaChip {
+    animation: landingReveal 650ms 900ms ease-out both;
+  }
+  .previewConnector {
+    animation: connectorDraw 10s 1s ease-in-out infinite both;
+  }
+  .cursor {
+    animation: collaboratorMove 10s 1s ease-in-out infinite;
+  }
+  .primaryButton,
+  .secondaryButton,
+  .joinInputRow button {
+    transition:
+      translate 180ms ease,
+      box-shadow 180ms ease;
+  }
+  .primaryButton:hover,
+  .secondaryButton:hover,
+  .joinInputRow button:hover {
+    translate: 0 -3px;
+  }
+  .primaryButton:active,
+  .secondaryButton:active,
+  .joinInputRow button:active {
+    translate: 0 1px;
+  }
+  .preview:hover .cursor,
+  .preview:hover .previewConnector {
+    animation-play-state: paused;
+  }
   .orbitBubble {
     animation: shortcutFloat 6s ease-in-out infinite;
   }
-  .orbitVideo, .orbitScreen {
+  .orbitVideo,
+  .orbitScreen {
     animation-delay: -1.5s;
     animation-duration: 7s;
   }
-  .orbitCalendar, .orbitExport {
+  .orbitCalendar,
+  .orbitExport {
     animation-delay: -3s;
   }
-  .orbitNote, .orbitTeam {
+  .orbitNote,
+  .orbitTeam {
     animation-delay: -4.5s;
     animation-duration: 8s;
   }
   .orbitChat {
     animation-delay: -2s;
   }
-  .orbitBubble:hover, .orbitBubble:focus-visible {
+  .orbitBubble:hover,
+  .orbitBubble:focus-visible {
     animation-play-state: paused;
   }
 }

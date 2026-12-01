@@ -50,6 +50,7 @@ function WorkspacePreview() {
           <br />
           <strong>your next big idea.</strong>
         </div>
+        <div className={styles.previewConnector} aria-hidden="true" />
         <div className={`${styles.note} ${styles.noteYellow}`}>
           <span>THE IDEA</span>
           <p>Make collaboration feel simple.</p>
