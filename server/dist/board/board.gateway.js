@@ -151,6 +151,42 @@ let BoardGateway = class BoardGateway {
     handleReaction(client, data) {
         this.server.to(data.roomId).emit('reaction:burst', data.reaction);
     }
+    handleJoinMeet(client, payload) {
+        client.join(payload.roomId);
+        client.to(payload.roomId).emit('user-joined-meet', {
+            callerId: client.id,
+            peerId: payload.peerId,
+        });
+    }
+    handleOffer(client, payload) {
+        client.to(payload.targetSocketId).emit('signal-offer', {
+            callerId: client.id,
+            offer: payload.offer,
+        });
+    }
+    handleAnswer(client, payload) {
+        client.to(payload.targetSocketId).emit('signal-answer', {
+            callerId: client.id,
+            answer: payload.answer,
+        });
+    }
+    handleIceCandidate(client, payload) {
+        client.to(payload.targetSocketId).emit('signal-ice-candidate', {
+            callerId: client.id,
+            candidate: payload.candidate,
+        });
+    }
+    handleLeaveMeet(client, payload) {
+        client.to(payload.roomId).emit('user-left-meet', {
+            callerId: client.id,
+        });
+    }
+    handleToggleVideoStatus(client, payload) {
+        client.to(payload.roomId).emit('peer-video-status', {
+            callerId: client.id,
+            isVideoOff: payload.isVideoOff,
+        });
+    }
 };
 __decorate([
     WebSocketServer(),
@@ -252,6 +288,54 @@ __decorate([
     __metadata("design:paramtypes", [Socket, Object]),
     __metadata("design:returntype", void 0)
 ], BoardGateway.prototype, "handleReaction", null);
+__decorate([
+    SubscribeMessage('join-meet'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardGateway.prototype, "handleJoinMeet", null);
+__decorate([
+    SubscribeMessage('signal-offer'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardGateway.prototype, "handleOffer", null);
+__decorate([
+    SubscribeMessage('signal-answer'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardGateway.prototype, "handleAnswer", null);
+__decorate([
+    SubscribeMessage('signal-ice-candidate'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardGateway.prototype, "handleIceCandidate", null);
+__decorate([
+    SubscribeMessage('leave-meet'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardGateway.prototype, "handleLeaveMeet", null);
+__decorate([
+    SubscribeMessage('toggle-video-status'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardGateway.prototype, "handleToggleVideoStatus", null);
 BoardGateway = __decorate([
     WebSocketGateway({
         cors: {

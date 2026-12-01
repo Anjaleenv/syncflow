@@ -271,4 +271,73 @@ export class BoardGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     this.server.to(data.roomId).emit('reaction:burst', data.reaction);
   }
+
+  // --- Live Meet Signaling Events ---
+
+  @SubscribeMessage('join-meet')
+  handleJoinMeet(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; peerId: string },
+  ) {
+    client.join(payload.roomId);
+    // Notify everyone else in the room that a new peer joined the call
+    client.to(payload.roomId).emit('user-joined-meet', {
+      callerId: client.id,
+      peerId: payload.peerId,
+    });
+  }
+
+  @SubscribeMessage('signal-offer')
+  handleOffer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { targetSocketId: string; offer: any },
+  ) {
+    client.to(payload.targetSocketId).emit('signal-offer', {
+      callerId: client.id,
+      offer: payload.offer,
+    });
+  }
+
+  @SubscribeMessage('signal-answer')
+  handleAnswer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { targetSocketId: string; answer: any },
+  ) {
+    client.to(payload.targetSocketId).emit('signal-answer', {
+      callerId: client.id,
+      answer: payload.answer,
+    });
+  }
+
+  @SubscribeMessage('signal-ice-candidate')
+  handleIceCandidate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { targetSocketId: string; candidate: any },
+  ) {
+    client.to(payload.targetSocketId).emit('signal-ice-candidate', {
+      callerId: client.id,
+      candidate: payload.candidate,
+    });
+  }
+
+  @SubscribeMessage('leave-meet')
+  handleLeaveMeet(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string },
+  ) {
+    client.to(payload.roomId).emit('user-left-meet', {
+      callerId: client.id,
+    });
+  }
+
+  @SubscribeMessage('toggle-video-status')
+  handleToggleVideoStatus(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; isVideoOff: boolean },
+  ) {
+    client.to(payload.roomId).emit('peer-video-status', {
+      callerId: client.id,
+      isVideoOff: payload.isVideoOff,
+    });
+  }
 }

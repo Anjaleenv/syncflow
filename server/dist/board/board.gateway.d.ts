@@ -100,5 +100,28 @@ export declare class BoardGateway implements OnGatewayConnection, OnGatewayDisco
         roomId: string;
         reaction: ReactionData;
     }): void;
+    handleJoinMeet(client: Socket, payload: {
+        roomId: string;
+        peerId: string;
+    }): void;
+    handleOffer(client: Socket, payload: {
+        targetSocketId: string;
+        offer: any;
+    }): void;
+    handleAnswer(client: Socket, payload: {
+        targetSocketId: string;
+        answer: any;
+    }): void;
+    handleIceCandidate(client: Socket, payload: {
+        targetSocketId: string;
+        candidate: any;
+    }): void;
+    handleLeaveMeet(client: Socket, payload: {
+        roomId: string;
+    }): void;
+    handleToggleVideoStatus(client: Socket, payload: {
+        roomId: string;
+        isVideoOff: boolean;
+    }): void;
 }
 export {};
