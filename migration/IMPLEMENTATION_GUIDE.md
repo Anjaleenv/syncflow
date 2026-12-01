@@ -27,7 +27,7 @@ The whiteboard and meetings hub include a route back to the homepage. Existing l
 
 ## Social sharing preview
 
-The app includes a 1200 × 630 PNG sharing card at `/opengraph-image`. Its design uses SyncFlow's near-black background, emerald accent, and a whiteboard illustration. `client/src/app/opengraph-image.tsx` generates it at build time using Next.js ImageResponse. The root layout supplies Open Graph and Twitter large-image metadata for shared links.
+The app includes a 1200 × 630 PNG sharing card at `/opengraph-image`. Its design uses a light background, blue accents, and a whiteboard illustration, matching the landing page's light theme. `client/src/app/opengraph-image.tsx` generates it at build time using Next.js ImageResponse. The root layout supplies Open Graph and Twitter large-image metadata for shared links.
 
 `NEXT_PUBLIC_SITE_URL` selects the public origin for absolute preview-image URLs and defaults to `https://syncflow-red.vercel.app`. Update it when moving to a custom domain. Social platforms can cache existing previews, so changes may require re-scraping the URL through the platform's sharing debugger after deployment.
 

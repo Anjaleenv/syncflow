@@ -13,8 +13,8 @@ export default function OpenGraphImage() {
         height: "100%",
         display: "flex",
         position: "relative",
-        background: "#121214",
-        color: "#ededed",
+        background: "#f5f9fc",
+        color: "#1b2027",
         fontFamily: "sans-serif",
       }}
     >
@@ -44,14 +44,14 @@ export default function OpenGraphImage() {
               style={{
                 width: 13,
                 height: 13,
-                border: "2px solid #34d399",
+                border: "2px solid #248ecf",
                 borderRadius: 3,
               }}
             />
           ))}
         </div>
         <div style={{ display: "flex", fontSize: 34, fontWeight: 700, letterSpacing: -1 }}>
-          SyncFlow<span style={{ color: "#34d399" }}>.</span>
+          SyncFlow<span style={{ color: "#248ecf" }}>.</span>
         </div>
       </div>
       <div
@@ -69,7 +69,7 @@ export default function OpenGraphImage() {
       >
         <span>Your ideas.</span>
         <span>Your team.</span>
-        <span style={{ color: "#34d399" }}>In sync.</span>
+        <span style={{ color: "#248ecf" }}>In sync.</span>
       </div>
       <div
         style={{
@@ -79,7 +79,7 @@ export default function OpenGraphImage() {
           width: 510,
           fontSize: 23,
           lineHeight: 1.5,
-          color: "#a3a3a3",
+          color: "#65717d",
         }}
       >
         A shared canvas. A great conversation. A little more connected.
@@ -92,11 +92,11 @@ export default function OpenGraphImage() {
           width: 465,
           height: 332,
           borderRadius: 25,
-          background: "#1b1b1e",
-          border: "1px solid #363638",
+          background: "#ffffff",
+          border: "1px solid #dce6ee",
           display: "flex",
           transform: "rotate(-3deg)",
-          boxShadow: "0 20px 60px #00000055",
+          boxShadow: "0 20px 60px #36577422",
         }}
       >
         <div
@@ -106,12 +106,12 @@ export default function OpenGraphImage() {
             left: 0,
             width: "100%",
             height: 47,
-            borderBottom: "1px solid #343436",
+            borderBottom: "1px solid #e4ecf2",
             display: "flex",
             alignItems: "center",
             paddingLeft: 19,
             fontSize: 16,
-            color: "#d4d4d4",
+            color: "#52616e",
           }}
         >
           Our next big idea
@@ -163,13 +163,13 @@ export default function OpenGraphImage() {
             right: 18,
             height: 43,
             borderRadius: 12,
-            background: "#252528",
+            background: "#edf5fb",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             padding: "0 15px",
             fontSize: 14,
-            color: "#d4d4d4",
+            color: "#52616e",
           }}
         >
           <span>Ideas flow better together</span>
@@ -178,7 +178,7 @@ export default function OpenGraphImage() {
               width: 9,
               height: 9,
               borderRadius: 9,
-              background: "#34d399",
+              background: "#248ecf",
             }}
           />
         </div>
@@ -201,10 +201,10 @@ export default function OpenGraphImage() {
               style={{
                 display: "flex",
                 padding: "9px 15px",
-                background: "#202023",
-                border: "1px solid #343437",
+                background: "#ffffff",
+                border: "1px solid #dce6ee",
                 borderRadius: 24,
-                color: "#d4d4d4",
+                color: "#52616e",
                 fontSize: 16,
               }}
             >
@@ -212,7 +212,7 @@ export default function OpenGraphImage() {
             </div>
           ))}
         </div>
-        <div style={{ display: "flex", fontSize: 16, color: "#a3a3a3" }}>
+        <div style={{ display: "flex", fontSize: 16, color: "#65717d" }}>
           syncflow-red.vercel.app
         </div>
       </div>
