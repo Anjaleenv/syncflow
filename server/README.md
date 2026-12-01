@@ -1,3 +1,7 @@
+# SyncFlow backend
+
+Use Node 24 and run `npm run start:dev` on port 3000. Production persistence uses Supabase PostgreSQL through `DATABASE_URL`. Local development defaults to SQLite. Read the [implementation guide](../migration/IMPLEMENTATION_GUIDE.md) and [SQL schema](sql/schema.sql) for setup and verification.
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

@@ -1,5 +1,7 @@
-import { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
+import { OnGatewayConnection, OnGatewayInit, OnGatewayDisconnect } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import type { BeforeApplicationShutdown } from '@nestjs/common';
+import { StorageService } from '../storage.service.js';
 export interface ElementData {
     id: string;
     type: 'note' | 'rect' | 'circle' | 'image';
@@ -37,8 +39,22 @@ export interface LockData {
     userName: string;
     color: string;
 }
-export declare class BoardGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export declare class BoardGateway implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, BeforeApplicationShutdown {
+    private readonly storage;
     server: Server;
+    constructor(storage: StorageService);
+    afterInit(): void;
+    beforeApplicationShutdown(): Promise<void>;
+    private boardLoads;
+    private pendingBoards;
+    private boardWrites;
+    private participants;
+    private messages;
+    private loadBoard;
+    private persistBoard;
+    private publishParticipants;
+    private leaveMeeting;
+    private canSignal;
     private roomElements;
     private roomConnectors;
     private roomLocks;
@@ -52,7 +68,7 @@ export declare class BoardGateway implements OnGatewayConnection, OnGatewayDisco
             name: string;
             color: string;
         };
-    }): void;
+    }): Promise<void>;
     handleCursorMove(client: Socket, data: {
         roomId: string;
         cursor: CursorData;
@@ -102,26 +118,31 @@ export declare class BoardGateway implements OnGatewayConnection, OnGatewayDisco
     }): void;
     handleJoinMeet(client: Socket, payload: {
         roomId: string;
-        peerId: string;
-    }): void;
+        name?: string;
+        isVideoOff?: boolean;
+        isMuted?: boolean;
+    }): Promise<void>;
     handleOffer(client: Socket, payload: {
         targetSocketId: string;
-        offer: any;
+        offer: unknown;
     }): void;
     handleAnswer(client: Socket, payload: {
         targetSocketId: string;
-        answer: any;
+        answer: unknown;
     }): void;
     handleIceCandidate(client: Socket, payload: {
         targetSocketId: string;
-        candidate: any;
+        candidate: unknown;
     }): void;
-    handleLeaveMeet(client: Socket, payload: {
-        roomId: string;
-    }): void;
+    handleLeaveMeet(client: Socket): void;
     handleToggleVideoStatus(client: Socket, payload: {
-        roomId: string;
         isVideoOff: boolean;
+        isMuted?: boolean;
     }): void;
+    handleChat(client: Socket, payload: {
+        text: string;
+    }): {
+        ok: boolean;
+    };
 }
 export {};

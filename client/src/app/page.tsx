@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback, memo, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, memo, Suspense, useEffectEvent } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useSocket } from '@/hooks/useSocket';
 import MeetFloatingBar from '@/components/MeetFloatingBar';
@@ -109,13 +110,29 @@ const StaticImageContent = memo(function StaticImageContent({ src }: { src: stri
 });
 
 export default function CanvasPage() {
+  return (
+    <Suspense fallback={<div>Loading whiteboard…</div>}>
+      <CanvasRoom />
+    </Suspense>
+  );
+}
+
+function CanvasRoom() {
+  const params = useSearchParams();
+  const requestedRoom = params.get('room');
+  const roomId = requestedRoom && /^[a-zA-Z0-9_-]{1,100}$/.test(requestedRoom) ? requestedRoom : 'main-room';
+  return <CanvasContent key={roomId} roomId={roomId} />;
+}
+
+function CanvasContent({ roomId }: { roomId: string }) {
   const [currentUser, setCurrentUser] = useState<{ id: string; name: string; color: string } | null>(null);
 
   // Theme mode synced with next-themes
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    setMounted(true);
+    const timer = setTimeout(() => setMounted(true), 0);
+    return () => clearTimeout(timer);
   }, []);
   const isDarkMode = mounted ? resolvedTheme === 'dark' : true;
   const [isExporting, setIsExporting] = useState(false);
@@ -145,27 +162,30 @@ export default function CanvasPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const randomId = Math.random().toString(36).substring(2, 7);
-    const randomColor = CURSOR_COLORS[Math.floor(Math.random() * CURSOR_COLORS.length)];
-    const initialName = `User-${randomId}`;
-    setCurrentUser({
-      id: randomId,
-      name: initialName,
-      color: randomColor,
-    });
-    setTempName(initialName);
+    const timer = setTimeout(() => {
+      const randomId = Math.random().toString(36).substring(2, 7);
+      const randomColor = CURSOR_COLORS[Math.floor(Math.random() * CURSOR_COLORS.length)];
+      const initialName = `User-${randomId}`;
+      setCurrentUser({
+        id: randomId,
+        name: initialName,
+        color: randomColor,
+      });
+      setTempName(initialName);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
-  const roomId = 'main-room';
   const { socket, isConnected } = useSocket(
     roomId,
     currentUser || { name: 'Connecting', color: '#999' }
   );
 
+  const [boardError, setBoardError] = useState('');
   const [remoteCursors, setRemoteCursors] = useState<Record<string, Cursor>>({});
   const [elements, setElements] = useState<BoardElement[]>([]);
   const elementsRef = useRef<BoardElement[]>([]);
-  elementsRef.current = elements;
+  useEffect(() => { elementsRef.current = elements; }, [elements]);
 
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
@@ -227,6 +247,17 @@ export default function CanvasPage() {
     if (socket && isConnected && currentUser) {
       socket.emit('cursor:hide', { roomId, userId: currentUser.id });
     }
+  };
+
+  const handleExportJSON = () => {
+    const snapshot = { version: 1, roomId, exportedAt: new Date().toISOString(), elements, connectors };
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `syncflow-${roomId}-${Date.now()}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Export Canvas as PNG
@@ -348,7 +379,7 @@ export default function CanvasPage() {
       const posY = targetY !== undefined ? targetY - height / 2 : defaultCenter.y - height / 2;
 
       const newElement: BoardElement = {
-        id: Math.random().toString(36).substring(2, 9),
+        id: crypto.randomUUID(),
         type: 'image',
         x: isNaN(posX) ? 100 : posX,
         y: isNaN(posY) ? 100 : posY,
@@ -393,6 +424,7 @@ export default function CanvasPage() {
     e.stopPropagation();
   };
 
+  const pasteImage = useEffectEvent((file: File) => processImageFile(file));
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
@@ -402,7 +434,7 @@ export default function CanvasPage() {
         if (items[i].type.startsWith('image/')) {
           const file = items[i].getAsFile();
           if (file) {
-            processImageFile(file);
+            pasteImage(file);
           }
         }
       }
@@ -410,7 +442,7 @@ export default function CanvasPage() {
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [pan, zoom]);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -439,7 +471,10 @@ export default function CanvasPage() {
   useEffect(() => {
     if (!socket) return;
 
+    const reportBoardError = ({ message }: { message: string }) => setBoardError(message);
+    socket.on('board:error', reportBoardError);
     socket.on('room:init', ({ elements, connectors }: { elements: BoardElement[]; connectors?: Connector[] }) => {
+      setBoardError('');
       setElements(elements || []);
       setConnectors(connectors || []);
     });
@@ -535,6 +570,7 @@ export default function CanvasPage() {
     });
 
     return () => {
+      socket.off('board:error', reportBoardError);
       socket.off('room:init');
       socket.off('cursor:update');
       socket.off('cursor:remove');
@@ -705,6 +741,8 @@ export default function CanvasPage() {
       setMouseWorldPos(world);
     }
 
+    // This timestamp is read from a pointer event handler.
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now();
 
     // 1. Cursor broadcast
@@ -871,7 +909,7 @@ export default function CanvasPage() {
         setConnectSourceId(element.id);
       } else if (connectSourceId !== element.id) {
         const newConnector: Connector = {
-          id: Math.random().toString(36).substring(2, 9),
+          id: crypto.randomUUID(),
           fromId: connectSourceId,
           toId: element.id,
           color: currentUser?.color || '#3b82f6',
@@ -916,7 +954,7 @@ export default function CanvasPage() {
   const addElement = (type: ElementType) => {
     const worldCenter = toWorldCoords(window.innerWidth / 2, window.innerHeight / 2);
     const newElement: BoardElement = {
-      id: Math.random().toString(36).substring(2, 9),
+      id: crypto.randomUUID(),
       type,
       x: worldCenter.x - 100 + (Math.random() * 40 - 20),
       y: worldCenter.y - 80 + (Math.random() * 40 - 20),
@@ -987,7 +1025,7 @@ export default function CanvasPage() {
     if (!socket || !isConnected || !currentUser) return;
 
     const reaction: Reaction = {
-      id: Math.random().toString(36).substring(2, 9),
+      id: crypto.randomUUID(),
       userId: currentUser.id,
       userName: currentUser.name,
       emoji,
@@ -1225,8 +1263,9 @@ export default function CanvasPage() {
           title="Export Canvas to PNG"
         >
           <Download size={14} className={isExporting ? 'animate-bounce' : ''} />
-          <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'Export'}</span>
+          <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'PNG'}</span>
         </button>
+        <button onClick={handleExportJSON} className="px-3 py-2 text-xs rounded-lg border border-neutral-500/30" title="Export board as JSON">JSON</button>
 
         <div
           className={`h-3.5 w-px mx-0.5 ${isDarkMode ? 'bg-neutral-800' : 'bg-slate-300'
@@ -1808,7 +1847,12 @@ export default function CanvasPage() {
       </div>
 
       <Suspense fallback={null}>
-        <MeetFloatingBar socket={socket} />
+        {boardError && (
+          <div role="alert" className="fixed bottom-6 left-6 z-50 max-w-md rounded-xl bg-red-950 px-4 py-3 text-sm text-white">
+            {boardError}
+          </div>
+        )}
+        <MeetFloatingBar roomId={roomId} />
       </Suspense>
     </div>
   );
