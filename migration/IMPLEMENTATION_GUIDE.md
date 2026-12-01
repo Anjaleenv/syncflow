@@ -23,7 +23,7 @@ Updated December 1, 2026.
 
 The homepage `/` introduces SyncFlow and provides links to the whiteboard at `/board`, the meetings hub at `/meetings`, and the scheduler at `/meetings?schedule=1`. Start a meeting creates a new room and opens its lobby. The invite form accepts a meeting URL or a room ID and opens that room's lobby.
 
-The whiteboard and meetings hub include a route back to the homepage. Existing links such as `/?room=MEETING_ID` redirect to `/board?room=MEETING_ID`. The page supports light and dark themes, keyboard navigation, and mobile layouts. Its workspace illustration is an example of the app's tools.
+The whiteboard and meetings hub include a route back to the homepage. Existing links such as `/?room=MEETING_ID` redirect to `/board?room=MEETING_ID`. The page supports light and dark themes, keyboard navigation, and mobile layouts. Its workspace illustration is an example of the app's tools. The landing design uses a cloud-blue backdrop, a rounded main panel, soft shadows, circular feature shortcuts, and an expandable FAQ. The circular shortcuts open existing board, meeting, and scheduling destinations.
 
 ## Meeting behavior
 

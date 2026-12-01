@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Download,
+  MonitorUp,
+  Users,
   Check,
   Circle,
   LayoutDashboard,
@@ -50,7 +53,6 @@ function WorkspacePreview() {
         <div className={`${styles.note} ${styles.noteYellow}`}>
           <span>THE IDEA</span>
           <p>Make collaboration feel simple.</p>
-
         </div>
         <div className={`${styles.note} ${styles.noteMint}`}>
           <span>THE PLAN</span>
@@ -178,6 +180,86 @@ export default function LandingPage() {
           </div>
         </section>
         <section
+          className={styles.orbitSection}
+          aria-labelledby="together-title"
+        >
+          <div className={styles.orbitHeading}>
+            <p className={styles.eyebrow}>A little more connected</p>
+            <h2 id="together-title">
+              All your ideas.
+              <br />
+              <span>All your people.</span>
+              <br />
+              One happy place.
+            </h2>
+            <p>From the first sketch to the next conversation.</p>
+          </div>
+          <Link
+            href="/board"
+            className={`${styles.orbitBubble} ${styles.orbitBoard}`}
+            aria-label="Explore the whiteboard"
+            title="Whiteboard"
+          >
+            <LayoutDashboard />
+          </Link>
+          <Link
+            href="/meetings"
+            className={`${styles.orbitBubble} ${styles.orbitVideo}`}
+            aria-label="Explore video meetings"
+            title="Video meetings"
+          >
+            <Video />
+          </Link>
+          <Link
+            href="/meetings?schedule=1"
+            className={`${styles.orbitBubble} ${styles.orbitCalendar}`}
+            aria-label="Open the meeting scheduler"
+            title="Schedule a meeting"
+          >
+            <CalendarDays />
+          </Link>
+          <Link
+            href="/board"
+            className={`${styles.orbitBubble} ${styles.orbitNote}`}
+            aria-label="Create sticky notes on a board"
+            title="Sticky notes"
+          >
+            <StickyNote />
+          </Link>
+          <Link
+            href="/meetings"
+            className={`${styles.orbitBubble} ${styles.orbitChat}`}
+            aria-label="Find a meeting to chat with your team"
+            title="Meeting chat"
+          >
+            <MessageSquare />
+          </Link>
+          <Link
+            href="/meetings"
+            className={`${styles.orbitBubble} ${styles.orbitScreen}`}
+            aria-label="Explore screen sharing in meetings"
+            title="Screen sharing"
+          >
+            <MonitorUp />
+          </Link>
+          <Link
+            href="/board"
+            className={`${styles.orbitBubble} ${styles.orbitExport}`}
+            aria-label="Open a board to export your ideas"
+            title="Board export"
+          >
+            <Download />
+          </Link>
+          <Link
+            href="/meetings"
+            className={`${styles.orbitBubble} ${styles.orbitTeam}`}
+            aria-label="Meet with your team"
+            title="Team meetings"
+          >
+            <Users />
+          </Link>
+        </section>
+        <section
           className={styles.startSection}
           id="get-started"
           aria-labelledby="start-title"
@@ -270,6 +352,65 @@ export default function LandingPage() {
               </p>
             )}
           </form>
+        </section>
+        <section className={styles.faqSection} aria-labelledby="faq-title">
+          <div className={styles.faqIntro}>
+            <p className={styles.eyebrow}>Good to know</p>
+            <h2 id="faq-title">
+              A few questions,
+              <br />
+              <span>before you flow.</span>
+            </h2>
+            <p>
+              Everything you need to find your feet and bring your team along.
+            </p>
+          </div>
+          <div className={styles.faqList}>
+            <details open>
+              <summary>
+                <Plus size={19} />
+                How do I get started?
+              </summary>
+              <p>
+                Open the whiteboard to sketch an idea, or start a meeting to
+                bring people together. If someone has invited you, paste their
+                link into the join form above.
+              </p>
+            </details>
+            <details>
+              <summary>
+                <Plus size={19} />
+                Can we work on the same whiteboard?
+              </summary>
+              <p>
+                Yes. Share the same board link with your team to collaborate on
+                notes, shapes, and connections. Each meeting has its own
+                whiteboard.
+              </p>
+            </details>
+            <details>
+              <summary>
+                <Plus size={19} />
+                Do I need to turn my camera on?
+              </summary>
+              <p>
+                You choose. Check your camera and microphone in the lobby before
+                joining. You can also join with your camera off and use meeting
+                chat.
+              </p>
+            </details>
+            <details>
+              <summary>
+                <Plus size={19} />
+                Can I take my ideas with me?
+              </summary>
+              <p>
+                Use the whiteboard toolbar to download a PNG image or export the
+                board as JSON. You can also add scheduled meetings to Google
+                Calendar.
+              </p>
+            </details>
+          </div>
         </section>
         <footer className={styles.footer}>
           <Link href="/" className={styles.footerBrand}>
