@@ -1,33 +1,36 @@
-/** Resolve the same backend used by Socket.IO unless an API override is supplied. */
+/** Resolve the API destination without letting an unusable override break a valid public backend. */
 export function getBackendOrigin(env = process.env) {
-  const configured =
-    env.AUTH_SERVER_URL?.trim() || env.NEXT_PUBLIC_SOCKET_URL?.trim();
-  if (!configured && env.VERCEL === "1") {
+  const candidates = [
+    env.AUTH_SERVER_URL?.trim(),
+    env.NEXT_PUBLIC_SOCKET_URL?.trim(),
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate);
+      if (
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.pathname !== "/" ||
+        url.search ||
+        url.hash
+      )
+        continue;
+      if (
+        env.VERCEL === "1" &&
+        (url.protocol !== "https:" ||
+          ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname))
+      )
+        continue;
+      return url.origin;
+    } catch {
+      /* Try the existing public backend setting without logging environment values. */
+    }
+  }
+  if (candidates.length || env.VERCEL === "1") {
     throw new Error(
-      "Set AUTH_SERVER_URL or NEXT_PUBLIC_SOCKET_URL to your public backend URL in Vercel, then redeploy.",
+      "Configure AUTH_SERVER_URL or NEXT_PUBLIC_SOCKET_URL as a valid backend HTTP(S) origin without a path or credentials. Vercel requires a public HTTPS origin; localhost is only supported locally.",
     );
   }
-  const url = new URL(configured || "http://localhost:3000");
-  if (
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.pathname !== "/" ||
-    url.search ||
-    url.hash
-  ) {
-    throw new Error(
-      "The backend URL must be an HTTP(S) origin without a path, query, or credentials.",
-    );
-  }
-  if (
-    env.VERCEL === "1" &&
-    (url.protocol !== "https:" ||
-      ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname))
-  ) {
-    throw new Error(
-      "Vercel requires a public HTTPS backend URL; localhost cannot receive production API requests.",
-    );
-  }
-  return url.origin;
+  return "http://localhost:3000";
 }

@@ -53,3 +53,31 @@ test("invalid origins are rejected instead of producing malformed rewrite destin
     assert.throws(() => getBackendOrigin({ AUTH_SERVER_URL: url }));
   }
 });
+
+test("an invalid API override cannot break an existing valid public backend", () => {
+  for (const override of [
+    "not-a-url",
+    "AUTH_SERVER_URL=https://example.com",
+    "http://localhost:3000",
+    "https://user:pass@example.com",
+  ]) {
+    assert.equal(
+      getBackendOrigin({
+        VERCEL: "1",
+        AUTH_SERVER_URL: override,
+        NEXT_PUBLIC_SOCKET_URL: "https://syncflow-r46h.onrender.com",
+      }),
+      "https://syncflow-r46h.onrender.com",
+    );
+  }
+});
+test("configuration failures never include the original environment value", () => {
+  assert.throws(
+    () =>
+      getBackendOrigin({
+        VERCEL: "1",
+        AUTH_SERVER_URL: "secret-invalid-value",
+      }),
+    (error) => !error.message.includes("secret-invalid-value"),
+  );
+});
