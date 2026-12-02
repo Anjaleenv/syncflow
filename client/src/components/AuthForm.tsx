@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
 
 export default function AuthForm({ signup = false }: { signup?: boolean }) {
   const router = useRouter();
@@ -24,18 +25,7 @@ export default function AuthForm({ signup = false }: { signup?: boolean }) {
     setBusy(true);
     const data = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      const response = await fetch(`/api/auth/${signup ? "signup" : "login"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(
-          typeof result.message === "string"
-            ? result.message
-            : "Unable to sign in. Please try again.",
-        );
+      await api(`auth/${signup ? "signup" : "login"}`, "POST", data);
       const next = new URLSearchParams(window.location.search).get("next");
       const destination =
         next && ["/invite", "/settings", "/dashboard"].includes(next)

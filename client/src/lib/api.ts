@@ -38,7 +38,21 @@ export async function api<T>(
         }
       : {}),
   });
-  const result = await response.json().catch(() => ({}));
+  const unavailable = () =>
+    new ApiError(
+      "Unable to reach the server. Please try again shortly.",
+      response.status >= 400 ? response.status : 502,
+    );
+  // A hosting error page must never count as a successful authentication response.
+  if (!response.headers.get("content-type")?.includes("application/json"))
+    throw unavailable();
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw unavailable();
+  }
+  if (!result || typeof result !== "object") throw unavailable();
   if (!response.ok)
     throw new ApiError(
       typeof result.message === "string"

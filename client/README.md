@@ -43,4 +43,4 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 Use `/signup` or `/login` to open your personal `/dashboard`. Create private boards and meetings there, or schedule meetings at `/meetings`. Workspace owners manage sharing at `/workspaces/:id`; `/settings` provides profile, avatar, email verification and password changes. `/forgot-password` starts account recovery.
 
-Set `AUTH_SERVER_URL` to the backend URL before building/restarting, alongside `NEXT_PUBLIC_SOCKET_URL`. See the [backend configuration guide](../server/README.md#accounts-workspaces-and-sharing) for email delivery setup and guest/role behavior.
+Set `NEXT_PUBLIC_SOCKET_URL` to your backend origin before building/restarting. Both Socket.IO and the API proxy use it. Optionally set `AUTH_SERVER_URL` to override the API destination. Vercel builds reject missing or localhost backend settings rather than shipping a broken API proxy. See the [backend configuration guide](../server/README.md#accounts-workspaces-and-sharing) for email delivery setup and guest/role behavior.

@@ -113,7 +113,7 @@ Supabase documents its connection modes, SSL, and password encoding in its [Post
 
 Use root directory `client` and the build command `npm run build`. The build script explicitly runs `next build --webpack`.
 
-Set `NEXT_PUBLIC_SOCKET_URL=https://syncflow-r46h.onrender.com`. The browser uses this same backend URL for Socket.IO and the meetings HTTP API. Rebuild after changing a `NEXT_PUBLIC_` value.
+Set `NEXT_PUBLIC_SOCKET_URL=https://syncflow-r46h.onrender.com`. The browser uses this backend URL for Socket.IO. Same-origin `/api/auth/*`, `/api/workspaces/*` and `/api/meetings/*` requests are proxied by Next.js to `AUTH_SERVER_URL` if configured, otherwise to `NEXT_PUBLIC_SOCKET_URL`. Do not set either destination to localhost on Vercel. Rebuild after changing a `NEXT_PUBLIC_` value.
 
 Optional TURN relay variables are `NEXT_PUBLIC_TURN_URL`, `NEXT_PUBLIC_TURN_USERNAME`, and `NEXT_PUBLIC_TURN_CREDENTIAL`. Multiple TURN URLs can be comma-separated. These values are browser-visible. A TURN service is needed for calls between networks that prevent direct peer connections. Credentials for a TURN provider have not been provisioned as part of this code change.
 

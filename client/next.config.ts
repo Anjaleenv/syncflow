@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
+import { getBackendOrigin } from "./backend.config.mjs";
 
 const nextConfig: NextConfig = {
   async rewrites() {
+    const backend = getBackendOrigin();
     return ["auth", "workspaces", "meetings"].map((resource) => ({
       source: `/api/${resource}/:path*`,
-      destination: `${process.env.AUTH_SERVER_URL || "http://localhost:3000"}/${resource}/:path*`,
+      destination: `${backend}/${resource}/:path*`,
     }));
   },
 };
