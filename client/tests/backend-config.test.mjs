@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getBackendOrigin } from "../backend.config.mjs";
+import {
+  getBackendOrigin,
+  getPublicBackendOrigin,
+  PRODUCTION_BACKEND_ORIGIN,
+} from "../backend.config.mjs";
 
 test("Vercel API rewrites use the existing public Socket.IO backend setting", () => {
   assert.equal(
@@ -21,14 +25,14 @@ test("an explicit API origin takes priority, with whitespace and trailing slash 
     "https://api.example.com",
   );
 });
-test("localhost remains the default for local development and local production builds", () => {
+test("development uses localhost and production uses the existing deployed backend", () => {
   assert.equal(getBackendOrigin({}), "http://localhost:3000");
   assert.equal(
     getBackendOrigin({ NODE_ENV: "production" }),
-    "http://localhost:3000",
+    PRODUCTION_BACKEND_ORIGIN,
   );
 });
-test("Vercel cannot deploy API rewrites to a missing or loopback destination", () => {
+test("Vercel replaces missing or loopback destinations with the documented public backend", () => {
   for (const url of [
     undefined,
     "http://localhost:3000",
@@ -36,9 +40,9 @@ test("Vercel cannot deploy API rewrites to a missing or loopback destination", (
     "http://127.0.0.1:3000",
     "https://[::1]",
   ]) {
-    assert.throws(
-      () => getBackendOrigin({ VERCEL: "1", AUTH_SERVER_URL: url }),
-      /public|localhost/i,
+    assert.equal(
+      getBackendOrigin({ VERCEL: "1", AUTH_SERVER_URL: url }),
+      PRODUCTION_BACKEND_ORIGIN,
     );
   }
 });
@@ -75,9 +79,37 @@ test("configuration failures never include the original environment value", () =
   assert.throws(
     () =>
       getBackendOrigin({
-        VERCEL: "1",
         AUTH_SERVER_URL: "secret-invalid-value",
       }),
     (error) => !error.message.includes("secret-invalid-value"),
+  );
+});
+
+test("both malformed production settings fall back to the same known backend", () => {
+  assert.equal(
+    getBackendOrigin({
+      VERCEL: "1",
+      AUTH_SERVER_URL: "bad-override",
+      NEXT_PUBLIC_SOCKET_URL: "bad-public-setting",
+    }),
+    PRODUCTION_BACKEND_ORIGIN,
+  );
+  assert.equal(
+    getPublicBackendOrigin("bad-public-setting", true),
+    PRODUCTION_BACKEND_ORIGIN,
+  );
+});
+test("browser backend settings retain valid origins and normalize trailing slashes", () => {
+  assert.equal(
+    getPublicBackendOrigin("https://socket.example.com/", true),
+    "https://socket.example.com",
+  );
+  assert.equal(
+    getPublicBackendOrigin("http://localhost:3100", false),
+    "http://localhost:3100",
+  );
+  assert.equal(
+    getPublicBackendOrigin(undefined, false),
+    "http://localhost:3000",
   );
 });
