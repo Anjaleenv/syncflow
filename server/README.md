@@ -1,6 +1,6 @@
 # SyncFlow backend
 
-Use Node 24 and run `npm run start:dev` on port 3000. Production persistence uses Supabase PostgreSQL through `DATABASE_URL`. Local development defaults to SQLite. Read the [implementation guide](../migration/IMPLEMENTATION_GUIDE.md) and [SQL schema](sql/schema.sql) for setup and verification.
+Use Node 24 and run `npm run start:dev` on port 3000. Without `DATABASE_URL`, the server uses SQLite in development and production. On Render's free instance, meetings and boards can be lost when the instance is replaced. For durable storage, set `DATABASE_URL` to a PostgreSQL connection string or set `SQLITE_PATH` to a file on a persistent disk. Read the [implementation guide](../migration/IMPLEMENTATION_GUIDE.md) and [SQL schema](sql/schema.sql) for PostgreSQL setup and verification.
 
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
@@ -120,3 +120,28 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+### Accounts, workspaces and sharing
+
+Sign up or log in at `/signup` or `/login`. Successful authentication opens `/dashboard`, showing owned workspaces, accepted invitations, recently opened rooms, and upcoming scheduled meetings. Create boards or instant meetings there; schedule meetings at `/meetings`. New workspaces are private by default.
+
+At `/workspaces/:id`, owners can rename a workspace, invite editors or viewers, change/remove members, revoke pending invitations, enable guest access, or delete a workspace. Editors can change boards; viewers can view boards and join meetings/chat. Guest access is disabled by default and can be set to viewer or editor. Anyone with a guest link receives that permission, including removed members, until guest access is disabled. Deleted workspace IDs stay blocked; they do not fall back to anonymous rooms. Existing unowned shared rooms keep guest editing and cannot be claimed through the management screen. Legacy scheduled records without owners are not exposed through the personal meetings list.
+
+`/settings` supports display name, photo upload/removal, email verification, password changes, and light/dark/system appearance. Uploaded PNG/JPEG/WebP photos up to 5 MB are center-cropped and resized locally; stored avatars remain at most 60 KB. Profile edits support save/discard, verification status refreshes on window focus, and successful password changes clear the cookie and revoke all sessions in one request. Invitations require a verified matching email address. `/forgot-password` sends a recovery link; `/reset-password`, `/verify-email`, and `/invite` complete their respective actions. Verification links expire in 24 hours, recovery links in 30 minutes, and invitations in seven days. Recovery and verification tokens are hashed in storage and consumed atomically once. Password changes/recovery revoke all previous sessions; logout revokes its session. Never log production email tokens.
+
+#### Configuration
+
+The backend loads `.env` from its working directory if present (Node 24). Copy `.env.example` to `.env` locally and use deployment environment variables in production.
+
+- **Client:** set `AUTH_SERVER_URL` to the backend origin before building/restarting (default `http://localhost:3000`). Next.js proxies `/api/auth/*`, `/api/workspaces/*` and `/api/meetings/*` through the client origin. Set `NEXT_PUBLIC_SOCKET_URL` to the public backend URL for Socket.IO, then rebuild.
+- **Backend:** set `CLIENT_URL` to the frontend origin (`http://localhost:3001` locally; HTTPS required in production), `RESEND_API_KEY` to your server-side sending key, and `EMAIL_FROM` to an address on your verified sending domain. The adapter uses the [Resend send-email API](https://resend.com/docs/api-reference/emails/send-email). Keep the key on the backend only.
+- **Development:** without email credentials, verification, recovery and requested invitation emails print to the backend console. Copy the complete link including `#token=...`. Links are never returned by recovery/verification APIs. Do not use this mode for production.
+- **Production:** email delivery requires configured credentials and an HTTPS client origin. A signup still creates the account if verification delivery fails; users can retry from settings. Owners can copy invitation links if email delivery fails. Recovery responses remain neutral to avoid disclosing account existence.
+
+Accounts, permissions, invitations and sessions persist in the existing SQLite/PostgreSQL store; no additional migration or signing secret is needed. Passwords use salted scrypt hashes. Session cookies are HttpOnly, SameSite=Lax, scoped to `/api`, last seven days, and use Secure in production. Serve the client over HTTPS. One-use 30-second socket tickets authenticate live connections without exposing session cookies to JavaScript. HTTP and Socket.IO both enforce workspace permissions; local access changes disconnect affected sockets immediately. Idle sockets recheck access every 15 seconds. Collaboration state still assumes one backend instance; a multi-instance deployment needs a shared Socket.IO adapter and coordinated board state.
+
+All API mutations require JSON. Rate limits are per backend process and observed IP/route (including proxies); the current limiter is intended for a single backend instance. Use a shared rate limiter and trusted-proxy configuration if scaling. Dashboard queries currently scan workspace/recent records; add indexed account/workspace tables and pagination for larger datasets.
+
+#### Verification
+
+Run `npm run build`, `npm run lint`, `npm test` and `npm run test:e2e` in `server`; run `npm run lint` and `npm run build` in `client`. Integration tests use disposable SQLite databases and mock email delivery. They cover owner isolation, raw socket viewer/edit checks, live revocation, guest access, invitation identity and verification requirements, token expiry/reuse, password recovery and session invalidation. Configure a real sending domain to verify email deliverability separately.

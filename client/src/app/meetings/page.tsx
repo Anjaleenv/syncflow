@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SERVER_URL } from "@/lib/config";
-import ThemeToggle from "@/components/ThemeToggle";
+import { api, workspaceUrl, type Workspace } from "@/lib/api";
+import styles from "./MeetingsPage.module.css";
 import {
   Video,
   Plus,
@@ -12,8 +11,6 @@ import {
   CalendarPlus,
   Clock,
   Copy,
-  Check,
-  Layout,
   X,
   ArrowRight,
   Trash2,
@@ -26,6 +23,7 @@ interface ScheduledMeeting {
   time: string;
   createdAt: number;
   startsAt?: string;
+  role?: string;
 }
 
 type MeetingStatus =
@@ -40,7 +38,6 @@ export default function MeetingsPage() {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
 
   const [error, setError] = useState("");
@@ -48,14 +45,28 @@ export default function MeetingsPage() {
   const [saving, setSaving] = useState(false);
 
   async function requestMeetings(path = "", options?: RequestInit) {
-    const response = await fetch(`${SERVER_URL}/meetings${path}`, options);
+    const response = await fetch(
+      `/api/meetings${path}`,
+      options?.method === "DELETE"
+        ? {
+            ...options,
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          }
+        : options,
+    );
     if (!response.ok)
-      throw new Error("Could not update meetings. Please try again.");
+      throw new Error(
+        response.status === 401
+          ? "Log in to view and schedule your meetings."
+          : "Could not update meetings. Please try again.",
+      );
     return response;
   }
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("schedule") !== "1") return;
+    if (new URLSearchParams(window.location.search).get("schedule") !== "1")
+      return;
     const timer = setTimeout(() => setShowScheduleModal(true), 0);
     return () => clearTimeout(timer);
   }, []);
@@ -117,9 +128,16 @@ export default function MeetingsPage() {
   }, []);
 
   // 1. Instant full-screen meet
-  const handleStartInstantMeet = () => {
-    const meetId = `meet-${crypto.randomUUID()}`;
-    router.push(`/room/${meetId}`);
+  const handleStartInstantMeet = async () => {
+    try {
+      const workspace = await api<Workspace>("workspaces", "POST", {
+        kind: "meeting",
+        title: "Instant meeting",
+      });
+      router.push(workspaceUrl(workspace));
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
 
   // 2. Schedule for future
@@ -170,16 +188,8 @@ export default function MeetingsPage() {
     }
   };
 
-  const copyInviteLink = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/room/${id}`,
-      );
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      setError("Could not copy invite link. Please retry.");
-    }
+  const manageSharing = (id: string) => {
+    router.push(`/workspaces/${id}`);
   };
 
   const getGoogleCalendarUrl = (m: ScheduledMeeting) => {
@@ -234,39 +244,34 @@ export default function MeetingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col items-center justify-start p-6 sm:p-12 relative overflow-x-hidden transition-colors duration-200">
+    <div
+      style={{ minHeight: "calc(100dvh - var(--app-navbar-height, 0px))" }}
+      className="bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col items-center justify-start p-6 sm:p-12 relative overflow-x-hidden transition-colors duration-200"
+    >
       {/* Background radial glow */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-emerald-500/10 dark:bg-emerald-500/5 blur-[120px] pointer-events-none rounded-full" />
 
-      <div className="w-full max-w-3xl space-y-8 relative z-10">
+      <div className="w-full max-w-5xl space-y-8 relative z-10">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 dark:border-white/10 pb-6">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-white dark:bg-white/5 border border-neutral-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 shadow-xs">
-              <Video className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">
-                SyncFlow Meetings
-              </h1>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Full-screen conferencing and scheduled video collaboration.
-              </p>
+        <header
+          className={`${styles.header} border-b border-neutral-200 dark:border-white/10 pb-6`}
+        >
+          <div className={styles.headerTop}>
+            <div className={styles.identity}>
+              <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-white/5 border border-neutral-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 shadow-xs">
+                <Video className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">
+                  SyncFlow Meetings
+                </h1>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Full-screen conferencing and scheduled video collaboration.
+                </p>
+              </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-3">
-            <Link href="/" className="text-sm text-neutral-500 hover:text-emerald-600">Home</Link>
-            <ThemeToggle />
-            <button
-              onClick={() => router.push("/board")}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white transition w-fit shadow-xs"
-            >
-              <Layout className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
-              <span>Go to Whiteboard Canvas</span>
-            </button>
-          </div>
-        </div>
+        </header>
 
         {error && (
           <p
@@ -294,7 +299,7 @@ export default function MeetingsPage() {
               Launch an instant, full-screen video meeting room with screen
               sharing and chat.
             </p>
-            <div className="mt-4 flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium group-hover:translate-x-0.5 transition">
+            <div className="mt-auto pt-4 flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium group-hover:translate-x-0.5 transition">
               <span>Start meeting</span>
               <ArrowRight className="h-3 w-3" />
             </div>
@@ -315,7 +320,7 @@ export default function MeetingsPage() {
               Set a date and time, generate a persistent meeting link, and share
               with your team.
             </p>
-            <div className="mt-4 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 font-medium group-hover:translate-x-0.5 transition">
+            <div className="mt-auto pt-4 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 font-medium group-hover:translate-x-0.5 transition">
               <span>Schedule meeting</span>
               <ArrowRight className="h-3 w-3" />
             </div>
@@ -350,11 +355,11 @@ export default function MeetingsPage() {
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-white dark:bg-neutral-900/70 border border-neutral-200 dark:border-white/5 hover:border-neutral-300 dark:hover:border-white/10 transition gap-4 shadow-xs ${
+                    className={`${styles.meetingRow} p-4 rounded-xl bg-white dark:bg-neutral-900/70 border border-neutral-200 dark:border-white/5 hover:border-neutral-300 dark:hover:border-white/10 transition gap-4 shadow-xs ${
                       status.type === "ended" ? "opacity-65" : ""
                     }`}
                   >
-                    <div className="space-y-1.5">
+                    <div className={`${styles.meetingDetails} space-y-1.5`}>
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <h4 className="text-sm font-medium text-neutral-900 dark:text-white">
                           {m.title}
@@ -399,7 +404,7 @@ export default function MeetingsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className={styles.meetingActions}>
                       <a
                         href={getGoogleCalendarUrl(m)}
                         target="_blank"
@@ -412,23 +417,12 @@ export default function MeetingsPage() {
                       </a>
 
                       <button
-                        onClick={() => copyInviteLink(m.id)}
+                        onClick={() => manageSharing(m.id)}
                         className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-white/5 hover:bg-neutral-200 dark:hover:bg-white/10 text-xs font-medium text-neutral-700 dark:text-neutral-300 transition"
-                        title="Copy meeting link"
+                        title="Manage invitations and access"
                       >
-                        {copiedId === m.id ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              Copied!
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>Copy Link</span>
-                          </>
-                        )}
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Share & access</span>
                       </button>
 
                       <button
@@ -439,7 +433,15 @@ export default function MeetingsPage() {
                       </button>
 
                       <button
-                        onClick={() => deleteMeeting(m.id)}
+                        disabled={m.role !== "owner"}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Delete this meeting and revoke access?",
+                            )
+                          )
+                            void deleteMeeting(m.id);
+                        }}
                         className="p-1.5 rounded-lg text-neutral-400 hover:text-red-500 dark:text-neutral-500 dark:hover:text-red-400 hover:bg-neutral-100 dark:hover:bg-white/5 transition"
                         title="Delete meeting"
                       >

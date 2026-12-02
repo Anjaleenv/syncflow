@@ -19,6 +19,8 @@ import {
   StickyNote,
   Video,
 } from "lucide-react";
+import { api, ApiError, workspaceUrl, type Workspace } from "@/lib/api";
+import AccountMenu from "./AccountMenu";
 import ThemeToggle from "./ThemeToggle";
 import styles from "./LandingPage.module.css";
 
@@ -115,8 +117,9 @@ export default function LandingPage() {
     router.push(`/room/${encodeURIComponent(roomId)}`);
   }
 
-  function startMeeting() {
-    router.push(`/room/meet-${crypto.randomUUID()}`);
+  async function startMeeting() {
+    try { const workspace = await api<Workspace>('workspaces', 'POST', { kind: 'meeting', title: 'Instant meeting' }); router.push(workspaceUrl(workspace)); }
+    catch (e) { if (e instanceof ApiError && e.status === 401) router.push('/login'); else setError((e as Error).message); }
   }
 
   return (
@@ -133,10 +136,11 @@ export default function LandingPage() {
             SyncFlow<span className={styles.brandDot}>.</span>
           </Link>
           <nav aria-label="Main navigation" className={styles.nav}>
-            <Link href="/board">Whiteboard</Link>
+            <Link href="/dashboard">Whiteboard</Link>
             <Link href="/meetings">Meetings</Link>
+            <AccountMenu />
             <ThemeToggle />
-            <Link className={styles.navCta} href="#get-started">
+            <Link className={styles.navCta} href="/signup">
               Get started
             </Link>
           </nav>
@@ -158,7 +162,7 @@ export default function LandingPage() {
               face, and keep every idea connected with SyncFlow.
             </p>
             <div className={styles.heroActions}>
-              <Link className={styles.primaryButton} href="/board">
+              <Link className={styles.primaryButton} href="/dashboard">
                 <LayoutDashboard size={18} />
                 Open whiteboard
               </Link>
@@ -196,7 +200,7 @@ export default function LandingPage() {
             <p>From the first sketch to the next conversation.</p>
           </div>
           <Link
-            href="/board"
+            href="/dashboard"
             className={`${styles.orbitBubble} ${styles.orbitBoard}`}
             aria-label="Explore the whiteboard"
             title="Whiteboard"
@@ -220,7 +224,7 @@ export default function LandingPage() {
             <CalendarDays />
           </Link>
           <Link
-            href="/board"
+            href="/dashboard"
             className={`${styles.orbitBubble} ${styles.orbitNote}`}
             aria-label="Create sticky notes on a board"
             title="Sticky notes"
@@ -244,7 +248,7 @@ export default function LandingPage() {
             <MonitorUp />
           </Link>
           <Link
-            href="/board"
+            href="/dashboard"
             className={`${styles.orbitBubble} ${styles.orbitExport}`}
             aria-label="Open a board to export your ideas"
             title="Board export"
@@ -279,7 +283,7 @@ export default function LandingPage() {
           <div className={styles.destinations}>
             <Link
               className={`${styles.destination} ${styles.boardCard}`}
-              href="/board"
+              href="/dashboard"
             >
               <span className={styles.cardIcon}>
                 <LayoutDashboard size={25} />
@@ -419,7 +423,7 @@ export default function LandingPage() {
           </Link>
           <p>A little more connected. A lot more possible.</p>
           <div>
-            <Link href="/board">Whiteboard</Link>
+            <Link href="/dashboard">Whiteboard</Link>
             <Link href="/meetings">Meetings</Link>
           </div>
         </footer>

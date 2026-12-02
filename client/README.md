@@ -38,3 +38,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Accounts and workspaces
+
+Use `/signup` or `/login` to open your personal `/dashboard`. Create private boards and meetings there, or schedule meetings at `/meetings`. Workspace owners manage sharing at `/workspaces/:id`; `/settings` provides profile, avatar, email verification and password changes. `/forgot-password` starts account recovery.
+
+Set `AUTH_SERVER_URL` to the backend URL before building/restarting, alongside `NEXT_PUBLIC_SOCKET_URL`. See the [backend configuration guide](../server/README.md#accounts-workspaces-and-sharing) for email delivery setup and guest/role behavior.

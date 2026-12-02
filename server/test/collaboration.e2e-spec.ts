@@ -97,30 +97,55 @@ describe('Collaboration through HTTP and Socket.IO', () => {
       startsAt: '2026-12-05T06:30:00.000Z',
       createdAt: 10,
     };
+    const signup = await request(app.getHttpServer())
+      .post('/auth/signup')
+      .send({
+        name: 'Owner',
+        email: 'owner@example.com',
+        password: 'secure-password',
+      })
+      .expect(201);
+    const cookie = (signup.headers['set-cookie'] as unknown as string[])
+      .find(
+        (value: string) =>
+          value.startsWith('syncflow_session=') &&
+          !value.startsWith('syncflow_session=;'),
+      )!
+      .split(';')[0];
     await request(app.getHttpServer())
       .post('/meetings')
+      .set('Cookie', cookie)
       .send(meeting)
       .expect(201);
     await request(app.getHttpServer())
       .post('/meetings')
+      .set('Cookie', cookie)
       .send(meeting)
       .expect(201);
     await request(app.getHttpServer())
       .post('/meetings')
+      .set('Cookie', cookie)
       .send({ ...meeting, title: '' })
       .expect(400);
     await app.close();
     await boot();
     const response = await request(app.getHttpServer())
       .get('/meetings')
+      .set('Cookie', cookie)
       .expect(200);
-    expect(response.body).toEqual([meeting]);
+    expect(response.body).toEqual([{ ...meeting, role: 'owner' }]);
     await request(app.getHttpServer())
       .delete('/meetings/meet-test')
+      .set('Cookie', cookie)
+      .send({})
       .expect(200);
-    expect((await request(app.getHttpServer()).get('/meetings')).body).toEqual(
-      [],
-    );
+    expect(
+      (
+        await request(app.getHttpServer())
+          .get('/meetings')
+          .set('Cookie', cookie)
+      ).body,
+    ).toEqual([]);
   });
 
   it('persists board edits and connector deletion while isolating rooms', async () => {

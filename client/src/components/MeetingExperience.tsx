@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { api, type Account } from "@/lib/api";
 import { useMeeting } from "@/hooks/useMeeting";
 import {
   Mic,
@@ -77,6 +78,11 @@ export default function MeetingExperience({
 }) {
   const call = useMeeting(roomId);
   const [name, setName] = useState("");
+  useEffect(() => {
+    let active = true;
+    void api<Account>('auth/me').then(account => { if (active) setName(current => current || account.name); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [ended, setEnded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [readAt, setReadAt] = useState(0);
@@ -166,7 +172,8 @@ export default function MeetingExperience({
 
   return (
     <section
-      className={`flex flex-col bg-neutral-950 text-neutral-100 ${compact ? "h-[min(80vh,700px)]" : "min-h-screen"}`}
+      style={compact ? undefined : { minHeight: "calc(100dvh - var(--app-navbar-height, 0px))" }}
+      className={`flex flex-col bg-neutral-950 text-neutral-100 ${compact ? "h-[min(80vh,700px)]" : ""}`}
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4">
         <div>
@@ -187,8 +194,9 @@ export default function MeetingExperience({
           )}
           <button className={buttonClass} onClick={() => void copy()}>
             <Copy size={16} />
-            {copied ? "Copied" : "Invite"}
+            {copied ? "Copied" : "Copy room link"}
           </button>
+          {!compact && <Link className={buttonClass} href={`/workspaces/${roomId}`}>Access & sharing</Link>}
           {!compact && (
             <Link
               className={buttonClass}

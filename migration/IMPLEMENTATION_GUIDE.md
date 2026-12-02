@@ -29,7 +29,7 @@ The whiteboard and meetings hub include a route back to the homepage. Existing l
 
 The app includes a 1200 × 630 PNG sharing card at `/opengraph-image`. Its design uses a light background, blue accents, and a whiteboard illustration, matching the landing page's light theme. `client/src/app/opengraph-image.tsx` generates it at build time using Next.js ImageResponse. The root layout supplies Open Graph and Twitter large-image metadata for shared links.
 
-`NEXT_PUBLIC_SITE_URL` selects the public origin for absolute preview-image URLs and defaults to `https://syncflow-red.vercel.app`. Update it when moving to a custom domain. Social platforms can cache existing previews, so changes may require re-scraping the URL through the platform's sharing debugger after deployment.
+`NEXT_PUBLIC_SITE_URL` selects the public origin for absolute preview-image URLs and defaults to `https://syncflow-space.vercel.app`. Update it when moving to a custom domain. The metadata and the hostname printed on the image share `client/src/lib/site.ts`. If Vercel already has `NEXT_PUBLIC_SITE_URL` configured, set it to the current public domain and redeploy. Social platforms can cache existing previews, so changes may require re-scraping the URL through the platform's sharing debugger after deployment.
 
 ## Meeting behavior
 
@@ -105,7 +105,7 @@ Example connection URL with placeholders only
 postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER_HOST:5432/postgres?sslmode=verify-full
 ```
 
-The server creates the table and enables RLS at startup. Its database role needs permission to create or alter this table. A production startup without `DATABASE_URL` requires an explicitly configured `SQLITE_PATH` on durable storage. For this deployment, use the Supabase connection.
+When `DATABASE_URL` is configured, the server creates the table and enables RLS at startup. Its database role needs permission to create or alter this table. Without `DATABASE_URL`, the server uses SQLite at `SQLITE_PATH` or defaults to `data/syncflow.sqlite` relative to the server's working directory. On Render's free instance, meetings and boards stored in SQLite can be lost when the instance is replaced.
 
 Supabase documents its connection modes, SSL, and password encoding in its [PostgreSQL connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres).
 

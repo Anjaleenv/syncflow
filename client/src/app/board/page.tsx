@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, memo, Suspense, useEffectEvent } from 'react';
 import Link from 'next/link';
+import { api, type Account } from '@/lib/api';
 import { useSearchParams } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useSocket } from '@/hooks/useSocket';
@@ -26,7 +27,6 @@ import {
   Sun,
   Moon,
   Download,
-  Video,
 } from 'lucide-react';
 
 export type ElementType = 'note' | 'rect' | 'circle' | 'image';
@@ -138,6 +138,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   const [isExporting, setIsExporting] = useState(false);
 
   const canvasViewportRef = useRef<HTMLDivElement>(null);
+  const boardContainerRef = useRef<HTMLDivElement>(null);
 
   const toggleTheme = () => {
     setTheme(isDarkMode ? 'light' : 'dark');
@@ -162,25 +163,26 @@ function CanvasContent({ roomId }: { roomId: string }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const randomId = Math.random().toString(36).substring(2, 7);
-      const randomColor = CURSOR_COLORS[Math.floor(Math.random() * CURSOR_COLORS.length)];
-      const initialName = `User-${randomId}`;
-      setCurrentUser({
-        id: randomId,
-        name: initialName,
-        color: randomColor,
-      });
+    let active = true;
+    const randomId = crypto.randomUUID();
+    const randomColor = CURSOR_COLORS[Math.floor(Math.random() * CURSOR_COLORS.length)];
+    void api<Account>('auth/me').catch(() => null).then(account => {
+      if (!active) return;
+      const initialName = account?.name || `User-${randomId.slice(0, 5)}`;
+      setCurrentUser({ id: randomId, name: initialName, color: randomColor });
       setTempName(initialName);
-    }, 0);
-    return () => clearTimeout(timer);
+    });
+    return () => { active = false; };
   }, []);
 
-  const { socket, isConnected } = useSocket(
+  const { socket, isConnected, role, accessError } = useSocket(
     roomId,
     currentUser || { name: 'Connecting', color: '#999' }
   );
 
+  const canEdit = isConnected && role !== 'viewer';
+  const canEditRef = useRef(false);
+  useEffect(() => { canEditRef.current = canEdit; }, [canEdit]);
   const [boardError, setBoardError] = useState('');
   const [remoteCursors, setRemoteCursors] = useState<Record<string, Cursor>>({});
   const [elements, setElements] = useState<BoardElement[]>([]);
@@ -224,10 +226,18 @@ function CanvasContent({ roomId }: { roomId: string }) {
   const elementDomRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   // Convert Screen Coordinates (px) to Canvas World Coordinates
-  const toWorldCoords = useCallback((clientX: number, clientY: number) => ({
-    x: (clientX - pan.x) / zoom,
-    y: (clientY - pan.y) / zoom,
-  }), [pan.x, pan.y, zoom]);
+  const toWorldCoords = useCallback((clientX: number, clientY: number) => {
+    const bounds = boardContainerRef.current?.getBoundingClientRect();
+    return {
+      x: (clientX - (bounds?.left || 0) - pan.x) / zoom,
+      y: (clientY - (bounds?.top || 0) - pan.y) / zoom,
+    };
+  }, [pan.x, pan.y, zoom]);
+
+  const viewportCenter = () => {
+    const bounds = boardContainerRef.current?.getBoundingClientRect();
+    return toWorldCoords(bounds ? bounds.left + bounds.width / 2 : window.innerWidth / 2, bounds ? bounds.top + bounds.height / 2 : window.innerHeight / 2);
+  };
 
   const getElementDimensions = (el: BoardElement) => {
     const w = el.width || (el.type === 'circle' ? 140 : el.type === 'rect' ? 180 : el.type === 'image' ? 260 : 220);
@@ -343,6 +353,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
 
   // Image Optimizer
   const addImageElement = (dataUrl: string, targetX?: number, targetY?: number) => {
+    if (!canEdit) return;
     const img = new Image();
     img.src = dataUrl;
     img.onload = () => {
@@ -374,7 +385,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
       const width = Math.round(targetWidth * scale);
       const height = Math.round(targetHeight * scale);
 
-      const defaultCenter = toWorldCoords(window.innerWidth / 2, window.innerHeight / 2);
+      const defaultCenter = viewportCenter();
       const posX = targetX !== undefined ? targetX - width / 2 : defaultCenter.x - width / 2;
       const posY = targetY !== undefined ? targetY - height / 2 : defaultCenter.y - height / 2;
 
@@ -389,6 +400,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
         color: '#ffffff',
       };
 
+      if (!canEditRef.current) return;
       setElements((prev) => [...prev, newElement]);
       setSelectedElementId(newElement.id);
       if (socket && isConnected) {
@@ -398,6 +410,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const processImageFile = (file: File, worldCoords?: { x: number; y: number }) => {
+    if (!canEdit) return;
     if (!file.type.startsWith('image/')) return;
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -451,7 +464,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
       if (e.key.toLowerCase() === 'e') {
         setShowEmojiPicker((prev) => !prev);
       }
-      if (e.key.toLowerCase() === 'c') {
+      if (e.key.toLowerCase() === 'c' && canEditRef.current) {
         setIsConnectingMode((prev) => {
           if (prev) setConnectSourceId(null);
           return !prev;
@@ -612,8 +625,9 @@ function CanvasContent({ roomId }: { roomId: string }) {
     const zoomFactor = 1.1;
     const newZoom = e.deltaY < 0 ? Math.min(zoom * zoomFactor, 2.5) : Math.max(zoom / zoomFactor, 0.4);
 
-    const mouseX = e.clientX;
-    const mouseY = e.clientY;
+    const bounds = boardContainerRef.current?.getBoundingClientRect();
+    const mouseX = e.clientX - (bounds?.left || 0);
+    const mouseY = e.clientY - (bounds?.top || 0);
 
     setPan({
       x: mouseX - (mouseX - pan.x) * (newZoom / zoom),
@@ -637,6 +651,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
 
   // Start Resizing Handle Handler (Corners & Sides)
   const handleResizeStart = (e: React.MouseEvent, element: BoardElement, handle: ResizeHandle) => {
+    if (!canEdit) return;
     e.stopPropagation();
     e.preventDefault();
 
@@ -902,6 +917,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const handleElementClick = (e: React.MouseEvent, element: BoardElement) => {
+    if (!canEdit) return;
     e.stopPropagation();
 
     if (isConnectingMode) {
@@ -930,6 +946,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const handleMouseDownOnElement = (e: React.MouseEvent, element: BoardElement) => {
+    if (!canEdit) return;
     if (isConnectingMode) return;
 
     const target = e.target as HTMLElement;
@@ -952,7 +969,8 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const addElement = (type: ElementType) => {
-    const worldCenter = toWorldCoords(window.innerWidth / 2, window.innerHeight / 2);
+    if (!canEdit) return;
+    const worldCenter = viewportCenter();
     const newElement: BoardElement = {
       id: crypto.randomUUID(),
       type,
@@ -972,6 +990,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const updateElementContent = (id: string, content: string) => {
+    if (!canEdit) return;
     setElements((prev) =>
       prev.map((el) => {
         if (el.id === id) {
@@ -987,6 +1006,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const updateElementColor = (id: string, color: string) => {
+    if (!canEdit) return;
     setElements((prev) =>
       prev.map((el) => {
         if (el.id === id) {
@@ -1002,6 +1022,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const deleteElement = (id: string) => {
+    if (!canEdit) return;
     setElements((prev) => prev.filter((el) => el.id !== id));
     setConnectors((prev) => prev.filter((c) => c.fromId !== id && c.toId !== id));
     elementDomRefs.current.delete(id);
@@ -1011,6 +1032,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
   };
 
   const deleteConnector = (id: string, e?: React.MouseEvent) => {
+    if (!canEdit) return;
     if (e) {
       e.stopPropagation();
       e.preventDefault();
@@ -1101,6 +1123,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
 
   return (
     <div
+      ref={boardContainerRef}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
@@ -1108,9 +1131,10 @@ function CanvasContent({ roomId }: { roomId: string }) {
       onMouseLeave={hideMyCursor}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
-      className={`canvas-background relative w-screen h-screen overflow-hidden select-none transition-colors duration-300 ${isDarkMode ? 'bg-[#121214]' : 'bg-[#f8fafc]'
+      className={`canvas-background relative w-full overflow-hidden select-none transition-colors duration-300 ${isDarkMode ? 'bg-[#121214]' : 'bg-[#f8fafc]'
         } ${isPanning ? 'cursor-grabbing' : isConnectingMode ? 'cursor-crosshair' : 'cursor-default'}`}
       style={{
+        height: 'calc(100dvh - var(--app-navbar-height, 0px))',
         backgroundImage: isDarkMode
           ? 'radial-gradient(rgba(255,255,255,0.12) 1.5px, transparent 1.5px)'
           : 'radial-gradient(rgba(15,23,42,0.14) 1.5px, transparent 1.5px)',
@@ -1132,22 +1156,15 @@ function CanvasContent({ roomId }: { roomId: string }) {
         }}
       />
 
+      {role === 'viewer' && <div className="absolute top-20 left-5 z-40 rounded-xl bg-indigo-700 px-4 py-2 text-sm text-white">View only · ask the owner for editing access</div>}
       {/* Top Left Presence & Navigation */}
-      <div className="fixed top-4 left-5 z-40 flex items-center gap-2">
+      <div className="absolute top-4 left-5 z-40 flex max-w-[calc(100%-2.5rem)] flex-wrap items-center gap-2">
         <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/90 border border-neutral-200/80 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] backdrop-blur-md">
           <span className={`h-2 w-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-red-500'} animate-pulse`} />
-          <Link href="/" className="font-semibold text-xs text-neutral-800" aria-label="SyncFlow home">SyncFlow</Link>
+          <span className="font-semibold text-xs text-neutral-800">{isConnected ? "Connected" : "Connecting"}</span>
         </div>
 
-        {/* Quick Link to Meetings Dashboard */}
-        <Link
-          href="/meetings"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 border border-neutral-200/80 hover:border-neutral-300 text-neutral-600 hover:text-neutral-900 text-xs font-medium shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] backdrop-blur-md transition"
-        >
-          <Video className="h-3 w-3 text-red-500" />
-          <span>Meetings</span>
-        </Link>
-
+        <Link href={`/workspaces/${roomId}`} className="rounded-full bg-white px-3 py-2 text-xs text-slate-800">Access & sharing</Link>
         {/* User Badge */}
         <div
           onMouseEnter={hideMyCursor}
@@ -1638,6 +1655,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
 
                 <div className="w-full h-full overflow-hidden flex items-center justify-center px-2 py-4">
                   <textarea
+                    readOnly={!canEdit}
                     value={el.content}
                     onChange={(e) => updateElementContent(el.id, e.target.value)}
                     className="w-full h-full bg-transparent resize-none outline-none font-semibold text-neutral-800 text-xs text-center flex items-center justify-center break-words whitespace-pre-wrap overflow-y-auto leading-relaxed focus:cursor-text"
@@ -1700,6 +1718,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
 
                 <div className="w-full flex-1 overflow-hidden py-1">
                   <textarea
+                    readOnly={!canEdit}
                     value={el.content}
                     onChange={(e) => updateElementContent(el.id, e.target.value)}
                     className="w-full h-full bg-transparent resize-none outline-none font-medium text-neutral-800 text-xs break-words whitespace-pre-wrap overflow-y-auto leading-relaxed focus:cursor-text"
@@ -1766,6 +1785,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
 
               <div className="w-full flex-1 overflow-hidden py-1.5">
                 <textarea
+                    readOnly={!canEdit}
                   value={el.content}
                   onChange={(e) => updateElementContent(el.id, e.target.value)}
                   className="w-full h-full bg-transparent resize-none outline-none font-medium text-neutral-800 text-sm break-words whitespace-pre-wrap overflow-y-auto leading-relaxed focus:cursor-text"
@@ -1847,9 +1867,9 @@ function CanvasContent({ roomId }: { roomId: string }) {
       </div>
 
       <Suspense fallback={null}>
-        {boardError && (
+        {(boardError || accessError) && (
           <div role="alert" className="fixed bottom-6 left-6 z-50 max-w-md rounded-xl bg-red-950 px-4 py-3 text-sm text-white">
-            {boardError}
+            {accessError || boardError}
           </div>
         )}
         <MeetFloatingBar roomId={roomId} />

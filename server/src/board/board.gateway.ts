@@ -1,3 +1,4 @@
+import { AccessEvents } from '../access-events.service.js';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -11,6 +12,8 @@ import {
 import { Server, Socket } from 'socket.io';
 import type { BeforeApplicationShutdown } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { AuthService, tokenHash } from '../auth.service.js';
+import { WorkspacesService } from '../workspaces.service.js';
 import { StorageService } from '../storage.service.js';
 
 export interface ElementData {
@@ -70,11 +73,103 @@ export class BoardGateway
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly storage: StorageService) {}
+  constructor(
+    private readonly storage: StorageService,
+    private readonly auth: AuthService,
+    private readonly spaces: WorkspacesService,
+    private readonly accessEvents: AccessEvents,
+  ) {}
 
   afterInit() {
+    const disconnect = (client: Socket) => {
+      client.emit('access:changed', {
+        message: 'Access changed. Reopen the workspace to continue.',
+      });
+      client.disconnect(true);
+    };
+    this.accessEvents.on('workspace', (id: string) => {
+      for (const client of this.server.sockets.sockets.values()) {
+        if (client.rooms.has(id) || client.data.meetingRoom === id)
+          disconnect(client);
+      }
+    });
+    this.accessEvents.on('account', (email: string) => {
+      for (const client of this.server.sockets.sockets.values())
+        if (client.data.account?.email === email) disconnect(client);
+    });
+    this.accessEvents.on('session', (key: string) => {
+      for (const client of this.server.sockets.sockets.values())
+        if (client.data.sessionKey === key) disconnect(client);
+    });
     // Reject messages to rooms this socket has not joined and malformed board payloads.
-    this.server.use((socket, next) => {
+    this.server.use(async (socket, next) => {
+      try {
+        if (socket.handshake.auth?.ticket) {
+          const ticket = await this.storage.take<{
+            sessionKey: string;
+            expires: number;
+          }>('socket-ticket', tokenHash(String(socket.handshake.auth.ticket)));
+          if (
+            !ticket ||
+            ticket.expires < Date.now() ||
+            !(await this.auth.fromSession(ticket.sessionKey))
+          )
+            return next(new Error('Please log in again'));
+          socket.data.sessionKey = ticket.sessionKey;
+          socket.data.account = await this.auth.fromSession(ticket.sessionKey);
+        }
+      } catch {
+        return next(new Error('Authentication unavailable'));
+      }
+      // Periodically recheck idle readers too, including changes made by another backend process.
+      const checkAccess = setInterval(() => {
+        void (async () => {
+          const user = socket.data.sessionKey
+            ? await this.auth.fromSession(socket.data.sessionKey)
+            : null;
+          if (socket.data.sessionKey && !user)
+            throw new Error('Session expired');
+          for (const room of socket.rooms) {
+            if (room === socket.id) continue;
+            await this.spaces.access(
+              room.startsWith('meet:') ? room.slice(5) : room,
+              user,
+            );
+          }
+        })().catch(() => disconnect(socket));
+      }, 15_000);
+      checkAccess.unref();
+      socket.on('disconnect', () => clearInterval(checkAccess));
+      // Serialize permission reads with delivery, preserving packet order.
+      let queue = Promise.resolve();
+      socket.use(([event, data], proceed) => {
+        queue = queue
+          .then(async () => {
+            const user = socket.data.sessionKey
+              ? await this.auth.fromSession(socket.data.sessionKey)
+              : null;
+            if (socket.data.sessionKey && !user)
+              throw new Error('Your session expired. Log in again.');
+            socket.data.account = user;
+            const joining = event === 'room:join' || event === 'join-meet';
+            const roomId =
+              joining || data?.roomId ? data?.roomId : socket.data.meetingRoom;
+            if (typeof roomId === 'string' && event !== 'leave-meet') {
+              const edit =
+                event.startsWith('element:') || event.startsWith('connector:');
+              await this.spaces.access(roomId, user, edit);
+            }
+            proceed();
+          })
+          .catch(() => {
+            socket.emit('access:denied', {
+              message:
+                'Access denied or session expired. Check your workspace invitation and log in again.',
+            });
+            // Disconnect drops existing private-room subscriptions after permission/session revocation.
+            socket.disconnect(true);
+          });
+      });
       socket.use(([event, data], proceed) => {
         if (
           event.startsWith('element:') ||
@@ -205,12 +300,10 @@ export class BoardGateway
         try {
           await this.storage.write('board', roomId, snapshot);
         } catch {
-          this.server
-            .to(roomId)
-            .emit('board:error', {
-              message:
-                'Board could not be saved. Keep this tab open and export a backup.',
-            });
+          this.server.to(roomId).emit('board:error', {
+            message:
+              'Board could not be saved. Keep this tab open and export a backup.',
+          });
         }
       }
       this.boardWrites.delete(roomId);
@@ -298,6 +391,7 @@ export class BoardGateway
     )
       return;
     try {
+      await this.spaces.access(data.roomId, client.data.account || null);
       await this.loadBoard(data.roomId);
     } catch {
       client.emit('board:error', {
@@ -335,7 +429,12 @@ export class BoardGateway
     );
     const existingLocks = Array.from(this.roomLocks.get(data.roomId)!.values());
 
+    const access = await this.spaces.access(
+      data.roomId,
+      client.data.account || null,
+    );
     client.emit('room:init', {
+      role: access.role,
       elements: existingElements,
       connectors: existingConnectors,
       locks: existingLocks,
@@ -586,12 +685,10 @@ export class BoardGateway
     @MessageBody() payload: { targetSocketId: string; candidate: unknown },
   ) {
     if (payload && this.canSignal(client, payload.targetSocketId))
-      client
-        .to(payload.targetSocketId)
-        .emit('signal-ice-candidate', {
-          callerId: client.id,
-          candidate: payload.candidate,
-        });
+      client.to(payload.targetSocketId).emit('signal-ice-candidate', {
+        callerId: client.id,
+        candidate: payload.candidate,
+      });
   }
 
   @SubscribeMessage('leave-meet')

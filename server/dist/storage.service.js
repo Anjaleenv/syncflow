@@ -34,7 +34,7 @@ let StorageService = StorageService_1 = class StorageService {
         }
         else {
             if (process.env.NODE_ENV === 'production' && !process.env.SQLITE_PATH)
-                throw new Error('Set DATABASE_URL for production persistence, or explicitly configure SQLITE_PATH on a persistent disk.');
+                this.logger.warn('Using local SQLite. On an ephemeral filesystem, meetings and boards can be lost when the instance is replaced. Set DATABASE_URL or use SQLITE_PATH on a persistent disk for durable storage.');
             const path = resolve(process.env.SQLITE_PATH || 'data/syncflow.sqlite');
             mkdirSync(dirname(path), { recursive: true });
             this.sqlite = new DatabaseSync(path);
@@ -67,7 +67,51 @@ let StorageService = StorageService_1 = class StorageService {
             this.sqlite.prepare(`INSERT INTO syncflow_records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) ${conflict}`).run(kind, id, data);
         }
     }
-    async saveMeeting(value) {
+    async list(kind) {
+        const rows = this.pool
+            ? (await this.pool.query('SELECT data FROM syncflow_records WHERE kind=$1', [kind])).rows
+            : this.sqlite.prepare('SELECT data FROM syncflow_records WHERE kind=?').all(kind);
+        return rows.map((row) => JSON.parse(row.data));
+    }
+    async update(kind, id, change) {
+        for (let attempt = 0; attempt < 12; attempt++) {
+            const row = this.pool
+                ? (await this.pool.query('SELECT data FROM syncflow_records WHERE kind=$1 AND id=$2', [kind, id])).rows[0]
+                : this.sqlite.prepare('SELECT data FROM syncflow_records WHERE kind=? AND id=?').get(kind, id);
+            if (!row)
+                throw new BadRequestException('Record no longer exists');
+            const before = row.data;
+            const value = change(JSON.parse(before));
+            const after = JSON.stringify(value);
+            const changed = this.pool
+                ? (await this.pool.query('UPDATE syncflow_records SET data=$1 WHERE kind=$2 AND id=$3 AND data=$4', [after, kind, id, before])).rowCount === 1
+                : this.sqlite.prepare('UPDATE syncflow_records SET data=? WHERE kind=? AND id=? AND data=?').run(after, kind, id, before).changes === 1;
+            if (changed)
+                return value;
+        }
+        throw new BadRequestException('Another update is in progress. Please retry.');
+    }
+    async take(kind, id) {
+        const row = this.pool
+            ? (await this.pool.query('DELETE FROM syncflow_records WHERE kind=$1 AND id=$2 RETURNING data', [kind, id])).rows[0]
+            : this.sqlite.prepare('DELETE FROM syncflow_records WHERE kind=? AND id=? RETURNING data').get(kind, id);
+        return row ? JSON.parse(row.data) : null;
+    }
+    async insert(kind, id, value) {
+        const data = JSON.stringify(value);
+        if (this.pool) {
+            const result = await this.pool.query('INSERT INTO syncflow_records(kind,id,data) VALUES($1,$2,$3) ON CONFLICT(kind,id) DO NOTHING', [kind, id, data]);
+            return result.rowCount === 1;
+        }
+        return (this.sqlite.prepare('INSERT INTO syncflow_records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO NOTHING').run(kind, id, data).changes === 1);
+    }
+    async remove(kind, id) {
+        if (this.pool)
+            await this.pool.query('DELETE FROM syncflow_records WHERE kind=$1 AND id=$2', [kind, id]);
+        else
+            this.sqlite.prepare('DELETE FROM syncflow_records WHERE kind=? AND id=?').run(kind, id);
+    }
+    normalizeMeeting(value) {
         if (!value ||
             typeof value.id !== 'string' ||
             !/^[a-zA-Z0-9_-]{1,100}$/.test(value.id) ||
@@ -93,6 +137,10 @@ let StorageService = StorageService_1 = class StorageService {
             createdAt: value.createdAt,
             startsAt: value.startsAt,
         };
+        return meeting;
+    }
+    async saveMeeting(value) {
+        const meeting = this.normalizeMeeting(value);
         await this.write('meeting', meeting.id, meeting, true);
         return meeting;
     }

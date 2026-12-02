@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { SITE_URL } from "@/lib/site";
 
 export const alt =
   "SyncFlow — shared whiteboards, video meetings, and team chat.";
@@ -213,7 +214,7 @@ export default function OpenGraphImage() {
           ))}
         </div>
         <div style={{ display: "flex", fontSize: 16, color: "#65717d" }}>
-          syncflow-red.vercel.app
+          {SITE_URL.hostname}
         </div>
       </div>
     </div>,

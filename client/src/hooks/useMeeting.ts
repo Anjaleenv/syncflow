@@ -1,4 +1,6 @@
 "use client";
+import { socketAuth } from "@/lib/socket-auth";
+import { api } from "@/lib/api";
 
 import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
@@ -68,7 +70,7 @@ export function useMeeting(roomId: string) {
 
   useEffect(() => {
     let disposed = false;
-    const s = io(SERVER_URL);
+    const s = io(SERVER_URL, { auth: socketAuth });
     socketRef.current = s;
 
     function createPeer(id: string, answering = false): Peer {
@@ -151,9 +153,16 @@ export function useMeeting(roomId: string) {
     s.on("connect_error", () =>
       setError("Unable to connect to the meeting server. Retrying…"),
     );
+    s.on("access:denied", ({ message }: { message: string }) => {
+      setError(message); active.current = false; setJoined(false); closePeers();
+    });
+    s.on("access:changed", () => {
+      setError("Workspace access changed. Reopen the meeting to continue."); active.current = false; setJoined(false); closePeers();
+    });
     s.on("room:participants", (roster: Participant[]) => {
       if (!active.current) return;
       setParticipants(roster);
+      void api(`workspaces/${roomId}/visit`, 'POST', { kind: 'meeting' }).catch(() => {});
       setError("");
       const ids = new Set(roster.map((person) => person.id));
       for (const [id, peer] of peers.current) {

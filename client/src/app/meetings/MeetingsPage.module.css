@@ -1,0 +1,64 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.headerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.identity p {
+  margin-top: 4px;
+  max-width: 450px;
+  line-height: 1.6;
+}
+
+.meetingRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.meetingDetails {
+  min-width: 0;
+}
+.meetingDetails h4 {
+  overflow-wrap: anywhere;
+}
+.meetingActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.meetingActions > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .meetingRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .meetingActions {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 600px) {
+  .headerTop {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .identity h1 {
+    font-size: 18px;
+  }
+}

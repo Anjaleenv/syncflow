@@ -1,6 +1,9 @@
+import { AccessEvents } from '../access-events.service.js';
 import { OnGatewayConnection, OnGatewayInit, OnGatewayDisconnect } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import type { BeforeApplicationShutdown } from '@nestjs/common';
+import { AuthService } from '../auth.service.js';
+import { WorkspacesService } from '../workspaces.service.js';
 import { StorageService } from '../storage.service.js';
 export interface ElementData {
     id: string;
@@ -41,8 +44,11 @@ export interface LockData {
 }
 export declare class BoardGateway implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, BeforeApplicationShutdown {
     private readonly storage;
+    private readonly auth;
+    private readonly spaces;
+    private readonly accessEvents;
     server: Server;
-    constructor(storage: StorageService);
+    constructor(storage: StorageService, auth: AuthService, spaces: WorkspacesService, accessEvents: AccessEvents);
     afterInit(): void;
     beforeApplicationShutdown(): Promise<void>;
     private boardLoads;

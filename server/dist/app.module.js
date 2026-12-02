@@ -4,6 +4,12 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
+import { AccessEvents } from './access-events.service.js';
+import { AuthService } from './auth.service.js';
+import { MailService } from './mail.service.js';
+import { WorkspacesService } from './workspaces.service.js';
+import { WorkspacesController } from './workspaces.controller.js';
+import { AuthController } from './auth.controller.js';
 import { StorageService } from './storage.service.js';
 import { MeetingsController } from './meetings.controller.js';
 import { Module } from '@nestjs/common';
@@ -15,8 +21,21 @@ let AppModule = class AppModule {
 AppModule = __decorate([
     Module({
         imports: [],
-        controllers: [AppController, MeetingsController],
-        providers: [AppService, BoardGateway, StorageService],
+        controllers: [
+            WorkspacesController,
+            AuthController,
+            AppController,
+            MeetingsController,
+        ],
+        providers: [
+            AccessEvents,
+            AuthService,
+            MailService,
+            WorkspacesService,
+            AppService,
+            BoardGateway,
+            StorageService,
+        ],
     })
 ], AppModule);
 export { AppModule };
