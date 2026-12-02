@@ -21,6 +21,17 @@ export default function DashboardPage() {
   const [spaces, setSpaces] = useState<Workspace[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [error, setError] = useState("");
+  const [emailNotice, setEmailNotice] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const notice = sessionStorage.getItem("syncflow_email_notice");
+      if (notice) {
+        setEmailNotice(notice);
+        sessionStorage.removeItem("syncflow_email_notice");
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const [fetching, setFetching] = useState(true);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -91,6 +102,14 @@ export default function DashboardPage() {
           <p className="mt-3 text-slate-500">
             Pick up an idea, bring your team together, or start something new.
           </p>
+          {emailNotice && !account.verified && (
+            <p
+              role="status"
+              className="my-4 rounded-xl border border-amber-400 p-4 text-sm"
+            >
+              {emailNotice}
+            </p>
+          )}
           {!account.verified && (
             <p className="my-6 rounded-xl border border-amber-400 p-4">
               Verify your email to send and accept invitations.{" "}

@@ -44,6 +44,10 @@ export declare class AuthController {
     }>;
     verification(req: Request): Promise<{
         message: string;
+        emailSent: boolean;
+    }>;
+    emailStatus(req: Request, res: Response): Promise<{
+        configured: boolean;
     }>;
     verify(body: Record<string, unknown>, req: Request): Promise<{
         ok: boolean;

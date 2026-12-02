@@ -147,6 +147,10 @@ let WorkspacesController = class WorkspacesController {
                     : [{ email, role: body.role }]),
             ],
         }));
+        const pending = await this.storage.list('invitation');
+        await Promise.all(pending
+            .filter((i) => i.workspaceId === id && i.email === email)
+            .map((i) => this.storage.remove('invitation', i.id)));
         this.accessEvents.workspace(id);
         return this.spaces.summary(workspace, user);
     }
@@ -177,8 +181,8 @@ let WorkspacesController = class WorkspacesController {
         let emailSent = false;
         if (body.sendEmail === true) {
             try {
-                await this.mail.send(email, 'You are invited to a SyncFlow workspace', `${user.name} invited you to ${workspace.title} as ${invitation.role}.\nAccept within seven days: ${url}\nLog in or sign up with ${email} and verify your email to accept.`);
-                emailSent = true;
+                const delivery = await this.mail.send(email, 'You are invited to a SyncFlow workspace', `${user.name} invited you to ${workspace.title} as ${invitation.role}.\nAccept within seven days: ${url}\nLog in or sign up with ${email} and verify your email to accept.`);
+                emailSent = delivery === 'email';
             }
             catch {
             }

@@ -1,3 +1,4 @@
+import { clientOrigin } from './public-origin.js';
 import {
   Injectable,
   UnauthorizedException,
@@ -65,18 +66,14 @@ export async function matchesPassword(user: User | null, password: string) {
 export class AuthService {
   private attempts = new Map<string, { count: number; until: number }>();
   constructor(private readonly storage: StorageService) {}
-  mutation(req: Request, limit = 60) {
+  mutation(req: Request, limit = 60, identity?: string) {
     if (!req.is('application/json'))
       throw new BadRequestException('JSON body required');
     if (req.headers['sec-fetch-site'] === 'cross-site')
       throw new ForbiddenException();
-    if (
-      req.headers.origin &&
-      process.env.CLIENT_URL &&
-      req.headers.origin !== new URL(process.env.CLIENT_URL).origin
-    )
+    if (req.headers.origin && req.headers.origin !== clientOrigin())
       throw new ForbiddenException();
-    const key = `${req.ip}:${req.path}`;
+    const key = `${identity ? `account:${identity}` : req.ip}:${req.path}`;
     const now = Date.now();
     for (const [ip, entry] of this.attempts)
       if (entry.until < now) this.attempts.delete(ip);

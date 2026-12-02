@@ -1,3 +1,4 @@
+import { isDeployedEnvironment } from './public-origin.js';
 import { avatarValue } from './avatar.js';
 import { AccessEvents } from './access-events.service.js';
 import {
@@ -50,7 +51,7 @@ export class AuthController {
     res.clearCookie('syncflow_session', { path: '/api/auth' });
     res.cookie('syncflow_session', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isDeployedEnvironment(),
       sameSite: 'lax',
       path: '/api',
       maxAge: lifetime,
@@ -59,6 +60,7 @@ export class AuthController {
     return this.auth.publicUser(user);
   }
   private async emailToken(user: User, kind: 'verify' | 'reset') {
+    this.mail.ensureAvailable();
     const token = newToken();
     const key = tokenHash(token);
     await this.storage.write(kind, key, {
@@ -67,7 +69,7 @@ export class AuthController {
       authVersion: user.authVersion || 0,
     });
     try {
-      await this.mail.send(
+      return await this.mail.send(
         user.email,
         kind === 'verify'
           ? 'Verify your SyncFlow email'
@@ -105,7 +107,7 @@ export class AuthController {
       throw new ConflictException('An account with this email already exists');
     let verificationSent = true;
     try {
-      await this.emailToken(user, 'verify');
+      verificationSent = (await this.emailToken(user, 'verify')) === 'email';
     } catch {
       verificationSent = false;
       Logger.warn(
@@ -144,7 +146,7 @@ export class AuthController {
         path,
         httpOnly: true,
         sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
+        secure: isDeployedEnvironment(),
       });
     res.setHeader('Cache-Control', 'no-store');
     return { ok: true };
@@ -203,17 +205,34 @@ export class AuthController {
         path,
         httpOnly: true,
         sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
+        secure: isDeployedEnvironment(),
       });
     res.setHeader('Cache-Control', 'no-store');
     return { ok: true };
   }
   @Post('verification')
   async verification(@Req() req: Request) {
-    this.auth.mutation(req, 3);
     const user = await this.auth.require(req);
-    if (!user.verified) await this.emailToken(user, 'verify');
-    return { message: 'Check your email for a verification link.' };
+    this.auth.mutation(req, 3, user.email);
+    if (user.verified)
+      return { message: 'Your email is already verified.', emailSent: false };
+    const delivery = await this.emailToken(user, 'verify');
+    return {
+      message:
+        delivery === 'email'
+          ? 'Verification email sent. Check your inbox and spam folder.'
+          : 'A test verification link was written to the local server console. No email was sent.',
+      emailSent: delivery === 'email',
+    };
+  }
+  @Get('email-status')
+  async emailStatus(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.auth.require(req);
+    res.setHeader('Cache-Control', 'no-store');
+    return { configured: this.mail.configured() };
   }
   @Post('verify')
   async verify(@Body() body: Record<string, unknown>, @Req() req: Request) {
@@ -232,6 +251,8 @@ export class AuthController {
   async forgot(@Body() body: Record<string, unknown>, @Req() req: Request) {
     this.auth.mutation(req, 3);
     const email = emailAddress(body?.email);
+    // An unavailable service is disclosed equally for every address, without revealing accounts.
+    this.mail.ensureAvailable();
     const user = await this.storage.read<User>('user', email);
     if (user) {
       // Always return the same response, including delivery failures, to avoid account enumeration.

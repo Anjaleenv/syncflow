@@ -25,7 +25,16 @@ export default function AuthForm({ signup = false }: { signup?: boolean }) {
     setBusy(true);
     const data = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      await api(`auth/${signup ? "signup" : "login"}`, "POST", data);
+      const result = await api<{ verificationSent?: boolean }>(
+        `auth/${signup ? "signup" : "login"}`,
+        "POST",
+        data,
+      );
+      if (signup && result.verificationSent === false)
+        sessionStorage.setItem(
+          "syncflow_email_notice",
+          "Your account was created, but the verification email could not be sent. Open settings to check email availability and retry.",
+        );
       const next = new URLSearchParams(window.location.search).get("next");
       const destination =
         next && ["/invite", "/settings", "/dashboard"].includes(next)

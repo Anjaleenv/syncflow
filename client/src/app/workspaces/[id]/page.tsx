@@ -76,7 +76,9 @@ export default function WorkspacePage() {
       setMessage(
         result.emailSent
           ? "Invitation created. Delivery requested."
-          : "Invitation created. Copy the link below to share it.",
+          : data.sendEmail === "on"
+            ? "Invitation created, but the email could not be sent. Copy the link below to share it."
+            : "Invitation created. Copy the link below to share it.",
       );
       setInvitations(await api(`workspaces/${id}/invitations`));
     });

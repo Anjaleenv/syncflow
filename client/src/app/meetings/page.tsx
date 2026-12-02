@@ -147,22 +147,32 @@ export default function MeetingsPage() {
     setSaving(true);
     setError("");
 
+    const startsAt = new Date(`${date}T${time}`);
+    if (!Number.isFinite(startsAt.getTime())) {
+      setError("Choose a valid date and time.");
+      setSaving(false);
+      return;
+    }
     const newMeeting: ScheduledMeeting = {
       id: `meet-${crypto.randomUUID()}`,
       title: title.trim(),
       date,
       time,
       createdAt: Date.now(),
-      startsAt: new Date(`${date}T${time}`).toISOString(),
+      startsAt: startsAt.toISOString(),
     };
 
     try {
-      await requestMeetings("", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newMeeting),
-      });
-      setMeetings(await (await requestMeetings()).json());
+      const created = await api<ScheduledMeeting>(
+        "meetings",
+        "POST",
+        newMeeting,
+      );
+      // A failed list refresh must not misreport a successful save or create duplicates on retry.
+      setMeetings((previous) => [
+        { ...created, role: "owner" },
+        ...previous.filter((meeting) => meeting.id !== created.id),
+      ]);
       setTitle("");
       setDate("");
       setTime("");
@@ -331,7 +341,7 @@ export default function MeetingsPage() {
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              Upcoming Scheduled Meetings ({meetings.length})
+              Scheduled Meetings ({meetings.length})
             </h2>
           </div>
 

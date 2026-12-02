@@ -7,6 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+import { clientOrigin } from './public-origin.js';
 import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException, HttpException, } from '@nestjs/common';
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual, } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -43,16 +44,14 @@ let AuthService = class AuthService {
     constructor(storage) {
         this.storage = storage;
     }
-    mutation(req, limit = 60) {
+    mutation(req, limit = 60, identity) {
         if (!req.is('application/json'))
             throw new BadRequestException('JSON body required');
         if (req.headers['sec-fetch-site'] === 'cross-site')
             throw new ForbiddenException();
-        if (req.headers.origin &&
-            process.env.CLIENT_URL &&
-            req.headers.origin !== new URL(process.env.CLIENT_URL).origin)
+        if (req.headers.origin && req.headers.origin !== clientOrigin())
             throw new ForbiddenException();
-        const key = `${req.ip}:${req.path}`;
+        const key = `${identity ? `account:${identity}` : req.ip}:${req.path}`;
         const now = Date.now();
         for (const [ip, entry] of this.attempts)
             if (entry.until < now)

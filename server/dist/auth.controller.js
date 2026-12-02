@@ -10,6 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+import { isDeployedEnvironment } from './public-origin.js';
 import { avatarValue } from './avatar.js';
 import { AccessEvents } from './access-events.service.js';
 import { BadRequestException, Body, Controller, Get, Post, Patch, Req, Res, UnauthorizedException, ConflictException, Logger, } from '@nestjs/common';
@@ -38,7 +39,7 @@ let AuthController = class AuthController {
         res.clearCookie('syncflow_session', { path: '/api/auth' });
         res.cookie('syncflow_session', token, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
+            secure: isDeployedEnvironment(),
             sameSite: 'lax',
             path: '/api',
             maxAge: lifetime,
@@ -47,6 +48,7 @@ let AuthController = class AuthController {
         return this.auth.publicUser(user);
     }
     async emailToken(user, kind) {
+        this.mail.ensureAvailable();
         const token = newToken();
         const key = tokenHash(token);
         await this.storage.write(kind, key, {
@@ -55,7 +57,7 @@ let AuthController = class AuthController {
             authVersion: user.authVersion || 0,
         });
         try {
-            await this.mail.send(user.email, kind === 'verify'
+            return await this.mail.send(user.email, kind === 'verify'
                 ? 'Verify your SyncFlow email'
                 : 'Reset your SyncFlow password', `${kind === 'verify' ? 'Confirm your email address' : 'Choose a new password'}: ${this.mail.link(kind === 'verify' ? '/verify-email' : '/reset-password', token)}\nThis link expires ${kind === 'verify' ? 'in 24 hours' : 'in 30 minutes'}. If you did not request this, ignore this message.`);
         }
@@ -82,7 +84,7 @@ let AuthController = class AuthController {
             throw new ConflictException('An account with this email already exists');
         let verificationSent = true;
         try {
-            await this.emailToken(user, 'verify');
+            verificationSent = (await this.emailToken(user, 'verify')) === 'email';
         }
         catch {
             verificationSent = false;
@@ -111,7 +113,7 @@ let AuthController = class AuthController {
                 path,
                 httpOnly: true,
                 sameSite: 'lax',
-                secure: process.env.NODE_ENV === 'production',
+                secure: isDeployedEnvironment(),
             });
         res.setHeader('Cache-Control', 'no-store');
         return { ok: true };
@@ -152,17 +154,28 @@ let AuthController = class AuthController {
                 path,
                 httpOnly: true,
                 sameSite: 'lax',
-                secure: process.env.NODE_ENV === 'production',
+                secure: isDeployedEnvironment(),
             });
         res.setHeader('Cache-Control', 'no-store');
         return { ok: true };
     }
     async verification(req) {
-        this.auth.mutation(req, 3);
         const user = await this.auth.require(req);
-        if (!user.verified)
-            await this.emailToken(user, 'verify');
-        return { message: 'Check your email for a verification link.' };
+        this.auth.mutation(req, 3, user.email);
+        if (user.verified)
+            return { message: 'Your email is already verified.', emailSent: false };
+        const delivery = await this.emailToken(user, 'verify');
+        return {
+            message: delivery === 'email'
+                ? 'Verification email sent. Check your inbox and spam folder.'
+                : 'A test verification link was written to the local server console. No email was sent.',
+            emailSent: delivery === 'email',
+        };
+    }
+    async emailStatus(req, res) {
+        await this.auth.require(req);
+        res.setHeader('Cache-Control', 'no-store');
+        return { configured: this.mail.configured() };
     }
     async verify(body, req) {
         this.auth.mutation(req, 20);
@@ -177,6 +190,7 @@ let AuthController = class AuthController {
     async forgot(body, req) {
         this.auth.mutation(req, 3);
         const email = emailAddress(body?.email);
+        this.mail.ensureAvailable();
         const user = await this.storage.read('user', email);
         if (user) {
             try {
@@ -281,6 +295,14 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "verification", null);
+__decorate([
+    Get('email-status'),
+    __param(0, Req()),
+    __param(1, Res({ passthrough: true })),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "emailStatus", null);
 __decorate([
     Post('verify'),
     __param(0, Body()),

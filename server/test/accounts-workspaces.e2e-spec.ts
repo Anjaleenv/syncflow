@@ -1,5 +1,8 @@
 import { Test } from '@nestjs/testing';
-import { ServiceUnavailableException, type INestApplication } from '@nestjs/common';
+import {
+  ServiceUnavailableException,
+  type INestApplication,
+} from '@nestjs/common';
 import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -32,6 +35,7 @@ describe('Accounts and private workspaces', () => {
   const sockets: Socket[] = [];
   const send = vi.fn(async (to: string, subject: string, text: string) => {
     messages.push({ to, subject, text });
+    return 'email' as const;
   });
   const cookieFrom = (response: { headers: Record<string, unknown> }) =>
     (response.headers['set-cookie'] as string[])
@@ -115,6 +119,7 @@ describe('Accounts and private workspaces', () => {
     sockets.splice(0).forEach((s) => s.disconnect());
     await app?.close();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     if (previousPath === undefined) delete process.env.SQLITE_PATH;
     else process.env.SQLITE_PATH = previousPath;
     if (previousDatabase === undefined) delete process.env.DATABASE_URL;
@@ -357,7 +362,9 @@ describe('Accounts and private workspaces', () => {
   it('allows retry after verification delivery failure and exposes the confirmed status on refresh', async () => {
     const cookie = await signup('verify@example.com', false);
     const api = request(app.getHttpServer());
-    send.mockRejectedValueOnce(new ServiceUnavailableException('Provider unavailable'));
+    send.mockRejectedValueOnce(
+      new ServiceUnavailableException('Provider unavailable'),
+    );
     await api
       .post('/auth/verification')
       .set('Cookie', cookie)
@@ -545,5 +552,128 @@ describe('Accounts and private workspaces', () => {
       expect(JSON.stringify(response.body)).not.toContain(user!.hash);
       expect(JSON.stringify(response.body)).not.toContain(user!.salt);
     }
+  });
+  it('reports unavailable email equally for all accounts and exposes no configuration secrets', async () => {
+    const cookie = await signup('email-status@example.com', false);
+    const api = request(app.getHttpServer());
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('RENDER', 'true');
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('EMAIL_FROM', '');
+    vi.stubEnv('CLIENT_URL', '');
+    await api.get('/auth/email-status').expect(401);
+    const status = await api
+      .get('/auth/email-status')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(status.body).toEqual({ configured: false });
+    await api
+      .post('/auth/verification')
+      .set('Cookie', cookie)
+      .set('Origin', 'https://syncflow-space.vercel.app')
+      .send({})
+      .expect(503);
+    const known = await api
+      .post('/auth/forgot-password')
+      .send({ email: 'email-status@example.com' })
+      .expect(503);
+    const unknown = await api
+      .post('/auth/forgot-password')
+      .send({ email: 'unknown@example.com' })
+      .expect(503);
+    expect(known.body).toEqual(unknown.body);
+    const created = await api
+      .post('/auth/signup')
+      .send({
+        name: 'New user',
+        email: 'new-email@example.com',
+        password: 'test-password',
+      })
+      .expect(201);
+    expect(created.body.verificationSent).toBe(false);
+    expect(
+      (created.headers['set-cookie'] as unknown as string[]).join(' '),
+    ).toContain('Secure');
+    vi.stubEnv('RESEND_API_KEY', 're_test_not_a_real_key');
+    vi.stubEnv('EMAIL_FROM', 'noreply@example.com');
+    expect(
+      (await api.get('/auth/email-status').set('Cookie', cookie).expect(200))
+        .body,
+    ).toEqual({ configured: true });
+  });
+  it('scopes verification resends to the account rather than throttling every user behind the same proxy', async () => {
+    const first = await signup('first@example.com', false);
+    const second = await signup('second@example.com', false);
+    const api = request(app.getHttpServer());
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const sent = await api
+        .post('/auth/verification')
+        .set('Cookie', first)
+        .send({})
+        .expect(201);
+      expect(sent.body.emailSent).toBe(true);
+    }
+    await api
+      .post('/auth/verification')
+      .set('Cookie', first)
+      .send({})
+      .expect(429);
+    await api
+      .post('/auth/verification')
+      .set('Cookie', second)
+      .send({})
+      .expect(201);
+  });
+  it('revokes obsolete invitations when a member is downgraded or removed', async () => {
+    const owner = await signup('owner@example.com');
+    const member = await signup('member@example.com');
+    const workspace = await create(owner);
+    const api = request(app.getHttpServer());
+    await api
+      .patch(`/workspaces/${workspace.id}/members`)
+      .set('Cookie', owner)
+      .send({ email: 'member@example.com', role: 'editor' })
+      .expect(200);
+    const invite = (
+      await api
+        .post(`/workspaces/${workspace.id}/invitations`)
+        .set('Cookie', owner)
+        .send({ email: 'member@example.com', role: 'editor' })
+        .expect(201)
+    ).body;
+    await api
+      .patch(`/workspaces/${workspace.id}/members`)
+      .set('Cookie', owner)
+      .send({ email: 'member@example.com', role: 'viewer' })
+      .expect(200);
+    await api
+      .post('/workspaces/accept-invitation')
+      .set('Cookie', member)
+      .send({ token: new URL(invite.url).hash.slice(7) })
+      .expect(400);
+    expect(
+      (await api.get(`/workspaces/${workspace.id}`).set('Cookie', member)).body
+        .role,
+    ).toBe('viewer');
+    const next = (
+      await api
+        .post(`/workspaces/${workspace.id}/invitations`)
+        .set('Cookie', owner)
+        .send({ email: 'member@example.com', role: 'viewer' })
+    ).body;
+    await api
+      .patch(`/workspaces/${workspace.id}/members`)
+      .set('Cookie', owner)
+      .send({ email: 'member@example.com', role: 'remove' })
+      .expect(200);
+    await api
+      .post('/workspaces/accept-invitation')
+      .set('Cookie', member)
+      .send({ token: new URL(next.url).hash.slice(7) })
+      .expect(400);
+    await api
+      .get(`/workspaces/${workspace.id}`)
+      .set('Cookie', member)
+      .expect(403);
   });
 });

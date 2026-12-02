@@ -157,6 +157,7 @@ function SettingsContent({
   const [profileBusy, setProfileBusy] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [emailBusy, setEmailBusy] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -188,6 +189,22 @@ function SettingsContent({
       // This is an async-operation generation counter, intentionally read at cleanup.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       ++uploadVersion.current;
+    };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const checkEmail = () => {
+      void api<{ configured: boolean }>("auth/email-status")
+        .then((status) => {
+          if (active) setEmailConfigured(status.configured);
+        })
+        .catch(() => {});
+    };
+    checkEmail();
+    window.addEventListener("focus", checkEmail);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", checkEmail);
     };
   }, []);
   useEffect(() => {
@@ -281,15 +298,19 @@ function SettingsContent({
     }
   }
   async function sendVerification() {
-    if (emailBusy || cooldown || passwordBusy) return;
+    if (emailConfigured === false || emailBusy || cooldown || passwordBusy)
+      return;
     setEmailBusy(true);
     setEmailFeedback(null);
     try {
-      await api("auth/verification", "POST");
-      setCooldown(60);
+      const result = await api<{ message: string; emailSent: boolean }>(
+        "auth/verification",
+        "POST",
+      );
+      if (result.emailSent) setCooldown(60);
       setEmailFeedback({
-        kind: "success",
-        text: "Verification requested. Open the latest link in your email, then refresh your status below.",
+        kind: result.emailSent ? "success" : "error",
+        text: result.message,
       });
     } catch (error) {
       setEmailFeedback({ kind: "error", text: errorMessage(error) });
@@ -624,13 +645,26 @@ function SettingsContent({
                   </p>
                 </div>
               </div>
+              {!account.verified && emailConfigured === false && (
+                <Notice
+                  feedback={{
+                    kind: "error",
+                    text: "Email delivery has not been enabled yet. Verification, password-reset and invitation emails need to be configured by the site owner.",
+                  }}
+                />
+              )}
               <Notice feedback={account.verified ? null : emailFeedback} />
               {!account.verified && (
                 <div className={styles.emailActions}>
                   <button
                     type="button"
                     className={styles.primaryButton}
-                    disabled={emailBusy || cooldown > 0 || passwordBusy}
+                    disabled={
+                      emailConfigured === false ||
+                      emailBusy ||
+                      cooldown > 0 ||
+                      passwordBusy
+                    }
                     onClick={() => void sendVerification()}
                   >
                     {emailBusy ? (

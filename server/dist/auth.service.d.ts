@@ -27,7 +27,7 @@ export declare class AuthService {
     private readonly storage;
     private attempts;
     constructor(storage: StorageService);
-    mutation(req: Request, limit?: number): void;
+    mutation(req: Request, limit?: number, identity?: string): void;
     sessionKey(req: Request): string;
     fromSession(key: string): Promise<User | null>;
     optional(req: Request): Promise<User | null>;

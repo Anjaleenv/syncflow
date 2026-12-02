@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AccountShell, {
@@ -7,6 +7,7 @@ import AccountShell, {
   buttonClass,
   panelClass,
 } from "./AccountShell";
+import { emailTokenKey, rememberEmailToken } from "@/lib/email-links";
 import { api, workspaceUrl, type Workspace } from "@/lib/api";
 export default function EmailAction({
   mode,
@@ -14,7 +15,6 @@ export default function EmailAction({
   mode: "forgot" | "reset" | "verify" | "invite";
 }) {
   const [token, setToken] = useState("");
-  const initialToken = useRef("");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,19 +22,9 @@ export default function EmailAction({
   const [done, setDone] = useState(false);
   const router = useRouter();
   useEffect(() => {
-    const fromLink = new URLSearchParams(location.hash.slice(1)).get("token");
-    if (fromLink) initialToken.current = fromLink;
-    const value =
-      fromLink ||
-      initialToken.current ||
-      (mode === "invite"
-        ? sessionStorage.getItem("syncflow_pending_invite")
-        : "") ||
-      "";
-    if (mode === "invite" && fromLink)
-      sessionStorage.setItem("syncflow_pending_invite", fromLink);
+    const value = rememberEmailToken(mode, location.hash, sessionStorage);
     // Keep the token out of referrers and browser URL history after it has been read.
-    if (fromLink) history.replaceState(null, "", location.pathname);
+    if (location.hash) history.replaceState(null, "", location.pathname);
     const timer = setTimeout(() => {
       setToken(value);
       setReady(true);
@@ -58,7 +48,7 @@ export default function EmailAction({
           "POST",
           { token },
         );
-        sessionStorage.removeItem("syncflow_pending_invite");
+        sessionStorage.removeItem(emailTokenKey(mode));
         router.push(workspaceUrl(workspace));
         return;
       }
@@ -78,6 +68,7 @@ export default function EmailAction({
             ? "Email verified. You can now send and accept invitations."
             : "Password updated. Log in with your new password."),
       );
+      sessionStorage.removeItem(emailTokenKey(mode));
       setDone(true);
       window.dispatchEvent(new Event("account:updated"));
     } catch (e) {
