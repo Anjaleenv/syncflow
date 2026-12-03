@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import MeetingSharing from "./MeetingSharing";
 import { api, type Account } from "@/lib/api";
 import { useMeeting } from "@/hooks/useMeeting";
 import {
@@ -13,7 +14,6 @@ import {
   PhoneOff,
   MessageSquare,
   X,
-  Copy,
   Users,
   Layout,
 } from "lucide-react";
@@ -80,16 +80,20 @@ export default function MeetingExperience({
   const [name, setName] = useState("");
   useEffect(() => {
     let active = true;
-    void api<Account>('auth/me').then(account => { if (active) setName(current => current || account.name); }).catch(() => {});
-    return () => { active = false; };
+    void api<Account>("auth/me")
+      .then((account) => {
+        if (active) setName((current) => current || account.name);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
   const [ended, setEnded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [readAt, setReadAt] = useState(0);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const lastMessage = call.messages.at(-1);
   const unread = call.messages.filter(
@@ -106,21 +110,6 @@ export default function MeetingExperience({
     call.leave();
     setEnded(true);
     onLeave?.();
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/room/${encodeURIComponent(roomId)}`,
-      );
-      setCopied(true);
-      setCopyError("");
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopyError(
-        "Could not copy. Share the meeting URL from your address bar.",
-      );
-    }
   }
 
   async function send(event: FormEvent) {
@@ -172,7 +161,11 @@ export default function MeetingExperience({
 
   return (
     <section
-      style={compact ? undefined : { minHeight: "calc(100dvh - var(--app-navbar-height, 0px))" }}
+      style={
+        compact
+          ? undefined
+          : { minHeight: "calc(100dvh - var(--app-navbar-height, 0px))" }
+      }
       className={`flex flex-col bg-neutral-950 text-neutral-100 ${compact ? "h-[min(80vh,700px)]" : ""}`}
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4">
@@ -192,11 +185,7 @@ export default function MeetingExperience({
               {call.participants.length}
             </span>
           )}
-          <button className={buttonClass} onClick={() => void copy()}>
-            <Copy size={16} />
-            {copied ? "Copied" : "Copy room link"}
-          </button>
-          {!compact && <Link className={buttonClass} href={`/workspaces/${roomId}`}>Access & sharing</Link>}
+
           {!compact && (
             <Link
               className={buttonClass}
@@ -218,13 +207,14 @@ export default function MeetingExperience({
             </button>
           )}
         </div>
+        <MeetingSharing roomId={roomId} />
       </header>
-      {(call.error || copyError) && (
+      {call.error && (
         <p
           role="alert"
           className="bg-amber-400/10 px-4 py-3 text-sm text-amber-200"
         >
-          {copyError || call.error}
+          {call.error}
         </p>
       )}
       {!call.joined ? (
