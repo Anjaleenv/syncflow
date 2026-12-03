@@ -26,6 +26,12 @@ export default function AppNavbar() {
         <Link href="/meetings" aria-current={meetings ? "page" : undefined}>
           Meetings
         </Link>
+        <Link
+          href="/chat"
+          aria-current={pathname === "/chat" ? "page" : undefined}
+        >
+          Chat
+        </Link>
         <AccountMenu />
         <ThemeToggle />
         <Link className={styles.cta} href="/signup">

@@ -1,3 +1,4 @@
+import { ChatController } from './chat.controller.js';
 import { AccessEvents } from './access-events.service.js';
 import { AuthService } from './auth.service.js';
 import { MailService } from './mail.service.js';
@@ -14,6 +15,7 @@ import { BoardGateway } from './board/board.gateway.js';
 @Module({
   imports: [],
   controllers: [
+    ChatController,
     WorkspacesController,
     AuthController,
     AppController,

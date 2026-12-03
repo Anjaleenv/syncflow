@@ -37,7 +37,7 @@ export default function AuthForm({ signup = false }: { signup?: boolean }) {
         );
       const next = new URLSearchParams(window.location.search).get("next");
       const destination =
-        next && ["/invite", "/settings", "/dashboard"].includes(next)
+        next && ["/invite", "/settings", "/dashboard", "/chat"].includes(next)
           ? next
           : sessionStorage.getItem("syncflow_pending_invite")
             ? "/invite"

@@ -4,7 +4,7 @@ import { getBackendOrigin } from "./backend.config.mjs";
 const nextConfig: NextConfig = {
   async rewrites() {
     const backend = getBackendOrigin();
-    return ["auth", "workspaces", "meetings"].map((resource) => ({
+    return ["auth", "workspaces", "meetings", "chat"].map((resource) => ({
       source: `/api/${resource}/:path*`,
       destination: `${backend}/${resource}/:path*`,
     }));
