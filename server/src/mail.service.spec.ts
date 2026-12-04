@@ -13,6 +13,8 @@ describe('Outbound account email', () => {
     vi.stubEnv('VERCEL', '');
     vi.stubEnv('CLIENT_URL', '');
     vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('BREVO_API_KEY', '');
+    vi.stubEnv('BREVO_FROM_EMAIL', '');
     vi.stubEnv('EMAIL_FROM', '');
     log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
@@ -101,6 +103,42 @@ describe('Outbound account email', () => {
       subject: 'Verify account',
       text: 'Complete link',
     });
+  });
+  it('uses Brevo HTTPS with its verified sender and requires a message receipt', async () => {
+    vi.stubEnv('BREVO_API_KEY', 'brevo_test');
+    vi.stubEnv('BREVO_FROM_EMAIL', 'sender@gmail.com');
+    vi.stubEnv('RESEND_API_KEY', 'old_resend');
+    vi.stubEnv('EMAIL_FROM', 'onboarding@resend.dev');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(Response.json({ messageId: 'brevo-receipt' }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(mail.configured()).toBe(true);
+    expect(await mail.send('friend@example.com', 'Verify', 'Link')).toBe(
+      'email',
+    );
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.brevo.com/v3/smtp/email',
+    );
+    expect(fetchMock.mock.calls[0][1].headers['api-key']).toBe('brevo_test');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      sender: { name: 'SyncFlow', email: 'sender@gmail.com' },
+      to: [{ email: 'friend@example.com' }],
+      subject: 'Verify',
+      textContent: 'Link',
+    });
+    fetchMock.mockResolvedValue(
+      Response.json({ id: 'wrong-provider-receipt' }),
+    );
+    await expect(
+      mail.send('friend@example.com', 'Verify', 'Link'),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+  it('does not fall back to the Resend test sender when Brevo setup is incomplete', () => {
+    vi.stubEnv('BREVO_API_KEY', 'brevo_test');
+    vi.stubEnv('RESEND_API_KEY', 'old_resend');
+    vi.stubEnv('EMAIL_FROM', 'onboarding@resend.dev');
+    expect(mail.configured()).toBe(false);
   });
   it.each([401, 403, 429, 500])(
     'reports provider HTTP %i as a send failure without logging recipients or credentials',

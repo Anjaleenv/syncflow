@@ -10,7 +10,10 @@ import { clientOrigin, isDeployedEnvironment } from './public-origin.js';
 let MailService = MailService_1 = class MailService {
     logger = new Logger(MailService_1.name);
     configured() {
-        return (!!process.env.RESEND_API_KEY?.trim() && !!process.env.EMAIL_FROM?.trim());
+        return process.env.BREVO_API_KEY?.trim()
+            ? !!process.env.BREVO_FROM_EMAIL?.trim()
+            : !!process.env.RESEND_API_KEY?.trim() &&
+                !!process.env.EMAIL_FROM?.trim();
     }
     ensureAvailable() {
         if (!this.configured() && isDeployedEnvironment())
@@ -26,26 +29,44 @@ let MailService = MailService_1 = class MailService {
             return 'console';
         }
         try {
-            const result = await fetch('https://api.resend.com/emails', {
+            const brevo = !!process.env.BREVO_API_KEY?.trim();
+            const result = await fetch(brevo
+                ? 'https://api.brevo.com/v3/smtp/email'
+                : 'https://api.resend.com/emails', {
                 method: 'POST',
                 signal: AbortSignal.timeout(10000),
                 headers: {
-                    Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+                    ...(brevo
+                        ? { 'api-key': process.env.BREVO_API_KEY.trim() }
+                        : {
+                            Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+                        }),
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({
-                    from: process.env.EMAIL_FROM.trim(),
-                    to: [to],
-                    subject,
-                    text,
-                }),
+                body: JSON.stringify(brevo
+                    ? {
+                        sender: {
+                            name: 'SyncFlow',
+                            email: process.env.BREVO_FROM_EMAIL.trim(),
+                        },
+                        to: [{ email: to }],
+                        subject,
+                        textContent: text,
+                    }
+                    : {
+                        from: process.env.EMAIL_FROM.trim(),
+                        to: [to],
+                        subject,
+                        text,
+                    }),
             });
             if (!result.ok) {
                 this.logger.error(`Email provider rejected a request (HTTP ${result.status}). Check the sending key and verified sender domain.`);
                 throw new Error('Delivery failed');
             }
             const accepted = (await result.json());
-            if (typeof accepted.id !== 'string' || !accepted.id)
+            const receipt = brevo ? accepted.messageId : accepted.id;
+            if (typeof receipt !== 'string' || !receipt)
                 throw new Error('Missing delivery receipt');
             return 'email';
         }

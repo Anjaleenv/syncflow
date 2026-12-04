@@ -157,3 +157,18 @@ Email is currently a required deployment setup step, not an inbox-delivery guara
 4. In Settings, send a verification email and check the inbox/spam folder. Open the link, refresh it once to confirm it survives reload, then verify. Request a password-reset email separately and test an invitation to a teammate's verified address.
 
 The audit covers provider request formatting and receipts, rejected/failed provider requests, missing email configuration, verification resends and account-scoped throttling, token expiry/reuse and refresh persistence, profile photos, password/session revocation, invitations/member permissions, meeting persistence, and room-scoped chat/signaling. Real inbox delivery, spam placement, and a two-device camera/microphone/screen-sharing session require live checks after email setup and on the target devices.
+
+### Brevo HTTPS email (alternative without your own domain)
+
+Create a free Brevo account, complete account activation, and add a sender under
+Settings → Senders, Domains, IPs → Senders. Verify the sender email using the code
+sent to that inbox. Enable transactional sending (subject to Brevo approval).
+Free-domain senders may be rewritten by Brevo for authentication; inbox placement
+is not guaranteed. Use the HTTPS API, because Render Free blocks SMTP ports.
+
+In the Render backend environment, set `BREVO_API_KEY` and `BREVO_FROM_EMAIL`
+(the exact verified sender email), keeping `CLIENT_URL` set to the frontend URL.
+Save and redeploy. Brevo takes priority if its key is present; an incomplete Brevo
+setup never falls back to Resend's restricted test sender. Never commit the key.
+Verify delivery through a real verification email and Brevo's transactional logs.
+A provider receipt confirms acceptance, not inbox delivery.
